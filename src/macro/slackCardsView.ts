@@ -11,7 +11,7 @@ import { signed } from './conditions';
 import { monthLabel } from './expectations';
 import { failed, link, older, raw, subBlock } from './fred';
 import { HISTORY_SINCE } from './sahm';
-import { cardRates, cardWords, quarterLabel, quarterOf, slack, slackWords } from './slackCards';
+import { cardRates, cardWords, quarterLabel, slack, slackWords } from './slackCards';
 
 const oldest = (replies: unknown[]) => replies.slice(1).reduce<unknown>((a, b) => older(a, b), replies[0]);
 const monthIndex = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
@@ -28,9 +28,6 @@ export function slackBlock(): HTMLElement {
         body.replaceChildren(h('p', { class: 'muted small' }, 'FRED sent no month with both the unemployment rate and CBO’s estimate.'));
         return;
       }
-      // every month's gap against its own quarter, for the range track (the newest quarters are CBO projections)
-      const nq = new Map(n.data.map((p) => [p.time.slice(0, 7), p.value]));
-      const gaps = u.data.filter((p) => nq.has(quarterOf(p.time))).map((p) => p.value - nq.get(quarterOf(p.time))!);
       body.replaceChildren(
         h(
           'div',
@@ -40,8 +37,8 @@ export function slackBlock(): HTMLElement {
           h('span', { class: 'muted small' }, `unemployment against CBO’s natural rate, ${monthLabel(x.month)}`),
         ),
         rangeTrack({
-          low: Math.min(...gaps),
-          high: Math.max(...gaps),
+          low: x.low,
+          high: x.high,
           value: x.gap,
           format: (v) => `${v > 0 ? '+' : ''}${signed(v, 1)}`,
           title: `Tightest to slackest month since ${x.since.slice(0, 4)}`,
@@ -79,7 +76,8 @@ export function cardBlock(): HTMLElement {
       const values = card.data.map((p) => p.value);
       // the quarter is reported about two months after it ends: say so when the newest one is older than that
       const lag = monthIndex(new Date().toISOString()) - monthIndex(x.quarter);
-      // a quarter starting in July ends in September and is out by about late February (7 months on)
+      // each quarter is out about two months after it ends: after a July-September quarter (late November), the next
+      // one is due by late February, 7 months after July; warn from a month after that
       body.replaceChildren(
         h('div', { class: 'md-head' }, h('b', { class: 'md-value num' }, `${x.card.toFixed(2)}%`), h('span', { class: 'muted small' }, `of card balances 30+ days late, ${quarterLabel(x.quarter)}`)),
         rangeTrack({

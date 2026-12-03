@@ -14,24 +14,31 @@ describe('Unemployment against its natural rate', () => {
   });
 
   it('sets the newest month against its quarter, as printed, and names the missing month a year before', () => {
-    const x = slack(UNRATE, NROU)!;
+    const x = slack(UNRATE, NROU, '2026-12-03')!;
     // 4.1 - 4.388... -> 4.1 - 4.4 = -0.3 as printed; Oct 2025 has no rate
-    expect([x.month, x.rate, x.natural, x.gap, x.yearAgo, x.yearAgoMissing]).toEqual(['2026-10-01', 4.1, 4.4, -0.3, null, '2025-10-01']);
-    // raw gaps: Sep 2025 -0.0042, Nov 2025 0.0982, Sep 2026 -0.1924, Oct 2026 -0.2884 -> the tightest
-    expect(x).toMatchObject({ months: 4, tighter: 0, looser: 3, since: '2025-09-01' });
+    expect([x.month, x.rate, x.natural, x.gap, x.yearAgo, x.yearAgoMissing]).toEqual(['2026-10-01', 4.1, 4.4, -0.3, null, { series: 'rate', date: '2025-10-01' }]);
+    // gaps as printed: Sep 2025 4.4 - 4.4 = 0.0, Nov 2025 4.5 - 4.4 = 0.1, Sep 2026 4.2 - 4.4 = -0.2, Oct 2026 -0.3
+    expect(x).toMatchObject({ months: 4, tighter: 0, looser: 3, since: '2025-09-01', low: -0.3, high: 0.1, projected: true });
     expect(slackWords(x)).toBe(
-      'In October 2026 unemployment was 4.1%, against the Congressional Budget Office’s estimate of 4.4% for the rate that keeps inflation steady (set ahead of time: CBO projects it for quarters not yet over). That is 0.3 points below it: fewer people out of work than that rate, a tight labour market that can push pay and prices up. There is no comparison with a year earlier: BLS published no rate for October 2025 (it isn’t estimated). No month since 2025 was tighter. The natural rate is itself an estimate, uncertain by more than a point either way.',
+      'In October 2026 unemployment was 4.1%, against the Congressional Budget Office’s estimate of 4.4% for the rate that keeps inflation steady (a projection: this quarter isn’t over). That is 0.3 points below it: fewer people out of work than that rate, a tight labour market that can push pay and prices up. There is no comparison with a year earlier: FRED has no unemployment rate for October 2025 (it isn’t estimated). No month since 2025 was tighter. The natural rate is itself an estimate, uncertain by more than a point either way.',
     );
   });
 
   it('compares with a year earlier when both months are there, and reads slack above the rate', () => {
-    const x = slack(UNRATE.filter((q) => q.time !== '2026-10-01'), NROU)!;
+    const x = slack(UNRATE.filter((q) => q.time !== '2026-10-01'), NROU, '2026-12-03')!;
+    // Q3 is over by December: no "projection" remark
+    expect(x.projected).toBe(false);
+    expect(slackWords(x)).not.toMatch(/projection/);
     // Sep 2026: 4.2 - 4.4 = -0.2; Sep 2025: 4.4 - 4.4 = 0.0 -> tightened
     expect([x.month, x.gap, x.yearAgo]).toEqual(['2026-09-01', -0.2, 0]);
     expect(slackWords(x)).toMatch(/A year earlier the gap was 0\.0 points, so the market has tightened since\./);
     const loose = slack([p('2025-11-01', 4.9)], NROU)!;
     expect(loose.gap).toBe(0.5);
     expect(slackWords(loose)).toMatch(/0\.5 points above it: more people out of work than that rate, slack that holds pay and prices down\./);
+    // the year-earlier quarter missing from NROU is named as such
+    const noQ = slack([p('2025-09-01', 4.4), p('2026-09-01', 4.2)], NROU.filter((q) => q.time !== '2025-07-01'), '2026-12-03')!;
+    expect(noQ.yearAgoMissing).toEqual({ series: 'natural', date: '2025-07-01' });
+    expect(slackWords(noQ)).toMatch(/FRED has no CBO estimate for Q3 2025\./);
     expect(slack(UNRATE, [])).toBeNull();
   });
 });
@@ -52,7 +59,7 @@ describe('Households behind on their cards', () => {
       ['2008-01-01', '2007-10-01', 0.65],
     ]);
     expect(cardWords(x, true)).toBe(
-      'In Q3 2026 2.83% of credit card balances at US banks were 30 days or more past due (2.62% of all consumer loans). That is down 0.15 points from 2.98% a year earlier. The lowest of 6 quarters since 2000. Over the year before each recession since, the card rate was up 0.38 before the one starting April 2001, up 0.65 before the one starting January 2008: too few recessions to fit a warning line, so none is drawn.',
+      'In Q3 2026, 2.83% of credit card balances at US banks were 30 days or more past due (2.62% of all consumer loans). That is down 0.15 points from 2.98% a year earlier. The lowest of 6 quarters since 2000. Over the year before each recession since 2000, the card rate was up 0.38 before the one starting April 2001, up 0.65 before the one starting January 2008: too few recessions to fit a warning line, so none is drawn.',
     );
     expect(cardWords(x, false)).toMatch(/The record before recessions needs the NBER recession dates \(FRED USREC\), which couldn’t be loaded right now\.$/);
   });
@@ -63,5 +70,8 @@ describe('Households behind on their cards', () => {
     expect(x.before.map((b) => b.start)).toEqual(['2001-04-01']);
     expect(x.consumer).toBeNull();
     expect(cardRates([], CONSUMER, USREC)).toBeNull();
+    // no change over the year before a recession reads as unchanged, never "up 0.00"
+    const flat = cardRates([p('2000-01-01', 3.1), p('2001-01-01', 3.1)], [], USREC)!;
+    expect(cardWords(flat, true)).toMatch(/the card rate was unchanged before the one starting April 2001:/);
   });
 });

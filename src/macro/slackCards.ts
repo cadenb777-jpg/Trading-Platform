@@ -41,9 +41,14 @@ export interface Slack {
   rate: number;
   natural: number;
   gap: number;
-  /** the gap a year earlier (null + the missing month when BLS has no rate for it) */
+  /** the gap a year earlier (null + what is missing: the month's rate or its quarter's estimate) */
   yearAgo: number | null;
-  yearAgoMissing: string | null;
+  yearAgoMissing: { series: 'rate' | 'natural'; date: string } | null;
+  /** the month's quarter isn't over yet on `today`, so CBO's estimate for it is a projection */
+  projected: boolean;
+  /** the lowest and highest gap as printed (for the range track) */
+  low: number;
+  high: number;
   /** months compared, and how many had a lower gap (tighter) or a higher one (looser); ties are neither */
   months: number;
   tighter: number;
@@ -52,32 +57,37 @@ export interface Slack {
 }
 
 /** The newest month with an unemployment rate and its quarter's natural-rate estimate, and its place in history. */
-export function slack(unrate: Point[], nrou: Point[]): Slack | null {
+export function slack(unrate: Point[], nrou: Point[], today: string = new Date().toISOString()): Slack | null {
   const u = byMonth(unrate);
   const n = byMonth(nrou);
+  // every gap as printed (both to 1 decimal), so the ranking, the range and the headline agree
+  const printed = (m: string) => rounded(rounded(u.get(m)!, 1) - rounded(n.get(quarterOf(m))!, 1), 1);
   const pairs = [...u.keys()]
     .filter((m) => n.has(quarterOf(m)))
     .sort()
-    .map((m) => [m, u.get(m)! - n.get(quarterOf(m))!] as const);
+    .map((m) => [m, printed(m)] as const);
   if (!pairs.length) return null;
   const [m] = pairs[pairs.length - 1];
   const rate = rounded(u.get(m)!, 1);
   const natural = rounded(n.get(quarterOf(m))!, 1);
-  const gap = rounded(rate - natural, 1);
+  const gap = printed(m);
   const before = shiftMonths(m, -12);
   const ua = u.get(before);
   const na = n.get(quarterOf(before));
-  const raw = pairs[pairs.length - 1][1];
+  const gaps = pairs.map(([, g]) => g);
   return {
     month: `${m}-01`,
     rate,
     natural,
     gap,
-    yearAgo: ua != null && na != null ? rounded(rounded(ua, 1) - rounded(na, 1), 1) : null,
-    yearAgoMissing: ua == null ? `${before}-01` : null,
+    yearAgo: ua != null && na != null ? printed(before) : null,
+    yearAgoMissing: ua == null ? { series: 'rate', date: `${before}-01` } : na == null ? { series: 'natural', date: `${quarterOf(before)}-01` } : null,
+    projected: quarterOf(m) >= quarterOf(today),
+    low: Math.min(...gaps),
+    high: Math.max(...gaps),
     months: pairs.length,
-    tighter: pairs.filter(([, g]) => g < raw).length,
-    looser: pairs.filter(([, g]) => g > raw).length,
+    tighter: gaps.filter((g) => g < gap).length,
+    looser: gaps.filter((g) => g > gap).length,
     since: `${pairs[0][0]}-01`,
   };
 }
@@ -86,7 +96,7 @@ const pc1 = (v: number) => `${signed(v, 1)}%`;
 
 export function slackWords(x: Slack): string {
   const g = Math.abs(x.gap).toFixed(1);
-  let t = `In ${month(x.month)} unemployment was ${pc1(x.rate)}, against the Congressional Budget Office’s estimate of ${pc1(x.natural)} for the rate that keeps inflation steady (set ahead of time: CBO projects it for quarters not yet over).`;
+  let t = `In ${month(x.month)} unemployment was ${pc1(x.rate)}, against the Congressional Budget Office’s estimate of ${pc1(x.natural)} for the rate that keeps inflation steady${x.projected ? ' (a projection: this quarter isn’t over)' : ''}.`;
   t +=
     x.gap === 0
       ? ' The two matched: no slack and no squeeze.'
@@ -96,7 +106,11 @@ export function slackWords(x: Slack): string {
   if (x.yearAgo != null) {
     const d = rounded(x.gap - x.yearAgo, 1);
     t += d === 0 ? ' The same gap as a year earlier.' : ` A year earlier the gap was ${signed(x.yearAgo, 1)} points, so the market has ${d < 0 ? 'tightened' : 'loosened'} since.`;
-  } else if (x.yearAgoMissing) t += ` There is no comparison with a year earlier: BLS published no rate for ${month(x.yearAgoMissing)} (it isn’t estimated).`;
+  } else if (x.yearAgoMissing)
+    t +=
+      x.yearAgoMissing.series === 'rate'
+        ? ` There is no comparison with a year earlier: FRED has no unemployment rate for ${month(x.yearAgoMissing.date)} (it isn’t estimated).`
+        : ` There is no comparison with a year earlier: FRED has no CBO estimate for ${quarterLabel(x.yearAgoMissing.date)}.`;
   const from = x.since.slice(0, 4);
   if (x.months > 1) t += x.tighter === 0 ? ` No month since ${from} was tighter.` : ` ${sharePct(x.tighter, x.months)}% of months since ${from} were tighter.`;
   t += ' The natural rate is itself an estimate, uncertain by more than a point either way.';
@@ -152,7 +166,7 @@ export function cardRates(card: Point[], consumer: Point[], usrec: Point[]): Car
 const pts = (v: number) => `${Math.abs(v).toFixed(2)} points`;
 
 export function cardWords(x: CardRates, usrecLoaded: boolean): string {
-  let t = `In ${quarterLabel(x.quarter)} ${x.card.toFixed(2)}% of credit card balances at US banks were 30 days or more past due`;
+  let t = `In ${quarterLabel(x.quarter)}, ${x.card.toFixed(2)}% of credit card balances at US banks were 30 days or more past due`;
   t += x.consumer != null ? ` (${x.consumer.toFixed(2)}% of all consumer loans).` : '.';
   if (x.cardYearAgo != null) {
     const d = rounded(x.card - x.cardYearAgo, 2);
@@ -162,8 +176,11 @@ export function cardWords(x: CardRates, usrecLoaded: boolean): string {
   if (x.quarters > 1) t += x.higher === 0 ? ` The highest of ${x.quarters} quarters since ${from}.` : x.lower === 0 ? ` The lowest of ${x.quarters} quarters since ${from}.` : ` Higher than in ${sharePct(x.lower, x.quarters)}% of quarters since ${from}.`;
   if (!usrecLoaded) return `${t} The record before recessions needs the NBER recession dates (FRED USREC), which couldn’t be loaded right now.`;
   if (x.before.length) {
-    const parts = x.before.map((b) => `${b.change >= 0 ? 'up' : 'down'} ${Math.abs(b.change).toFixed(2)} before the one starting ${month(b.start)}`);
-    t += ` Over the year before each recession since, the card rate was ${parts.join(', ')}: too few recessions to fit a warning line, so none is drawn.`;
+    const parts = x.before.map((b) => {
+      const c = rounded(b.change, 2);
+      return `${c === 0 ? 'unchanged' : `${c > 0 ? 'up' : 'down'} ${Math.abs(c).toFixed(2)}`} before the one starting ${month(b.start)}`;
+    });
+    t += ` Over the year before each recession since ${from}, the card rate was ${parts.join(', ')}: too few recessions to fit a warning line, so none is drawn.`;
   }
   return t;
 }
