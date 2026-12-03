@@ -266,7 +266,7 @@ whenever the owner repeats or adds one.
   1970 it crossed 50% within 2 months of the start of 6 of 8 recessions, late for Dec 1973's (Jul 1974), never for Apr
   2001's, no false alarms (said as smoothed with hindsight). The Sahm record now covers 1959 onwards (all nine recessions,
   two false alarms) instead of two recessions since 2006. Underlying inflation: median CPI 2.8%, sticky core 3.1% (3-month
-  pace 3.8%), trimmed PCE 2.3% · proposed · backlog A40-A41. Lessons: check FRED unit codes before quoting (158 = one
+  pace 3.8%), trimmed PCE 2.3% · approved (merged as #87) · backlog A40-A41. Lessons: check FRED unit codes before quoting (158 = one
   month at an annual rate, 159 = from a year ago: the backlog had quoted median CPI's 3.66% monthly rate as its 12-month
   rate); BLS published no October 2025 CPI, so position-based 12-month maths silently compared with the wrong month:
   look months up by date and name the gap, never fill it; a crossing inside a recession already caught is a repeat, one
@@ -276,10 +276,19 @@ whenever the owner repeats or adds one.
 - 2026-11-21 · Pay (Jobs market) + Activity across the economy (Growth this quarter) on Macro, stacked on #87 (no helper
   change beyond its 105): Atlanta Fed wage growth tracker 3.9% for September 2026 (down from 4.2% a year before), about
   1.3 points ahead of median CPI averaged over the same three months; Chicago Fed activity index 3-month average 0.03,
-  about trend; the Jobs market level now reads its full history from 1992 · proposed · backlog A42-A43. Lessons: compare
+  about trend; the Jobs market level now reads its full history from 1992 · approved (merged as #88) · backlog A42-A43. Lessons: compare
   like with like (a 3-month average against the same three months of prices, not one month); a median minus a median
   is a rough gap, said as such; the chip and the words share one value rounded as printed (the review found 635 in
   200,000 cases where rounding twice differed); a threshold that can't be read at its source isn't drawn (the
   Chicago Fed's recession line); our own "about trend" band is labelled as our choice. Review fixed: each block has its
   own as-of stamp, shared FRED plumbing moved to src/macro/fred.ts (no panel module imports another), one Retry helper.
-
+- 2026-12-03 · What the 10-year yield is made of + Households against markets (Macro → Inflation expected; no helper
+  change): for November 2026 the Cleveland Fed's model splits the 4.94% 10-year yield (Oct 30) into a 2.26% expected
+  real rate and 2.67% expected inflation, leaving 0.01 points for the inflation risk premium and what the model doesn't
+  fit; the TIPS yield sat 0.34 points above the model's real rate. Households expected 4.7% for October 2026 against the
+  model's 3.0% (1.7 points higher, above 88% of months since 1982); against what the CPI did over the following year
+  (Jan 1982 to Sep 2025) the model missed by a median 0.7 points and households by 1.0, households closer in 48% of 524
+  months · proposed (#103) · backlog A44-A45. Lessons: test which day a model's numbers belong to before subtracting them from
+  a market price (the leftover moved a median 0.10 points a month against the yield on the last trading day before the
+  estimate, 0.17 against the monthly average); FRED shows the Michigan survey a month late by agreement, said on
+  screen; a survey published to one decimal is compared at one decimal.
