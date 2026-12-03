@@ -292,3 +292,10 @@ whenever the owner repeats or adds one.
   a market price (the leftover moved a median 0.10 points a month against the yield on the last trading day before the
   estimate, 0.17 against the monthly average); FRED shows the Michigan survey a month late by agreement, said on
   screen; a survey published to one decimal is compared at one decimal.
+- 2026-12-03 · Unemployment against its natural rate (Jobs market) + Households behind on their cards (Growth this quarter),
+  stacked on #103 (no helper change): unemployment 4.1% for October 2026 against CBO's 4.4%, 0.3 points tight (40% of months
+  since 1949 tighter; no year-earlier comparison because BLS published no October 2025 report, said so); 2.83% of card
+  balances 30+ days late in Q3 2026, down 0.15 from a year earlier; before the 2001, 2008 and 2020 recessions the card rate
+  had risen 0.38, 0.65 and 0.07 points over the year · proposed · backlog A46-A47. Lessons: three recessions are too few to
+  fit a warning line, so the record is shown as it is; CBO projects its natural rate a decade ahead, so each month is set
+  against its own quarter, and the estimate's own uncertainty is said in words.

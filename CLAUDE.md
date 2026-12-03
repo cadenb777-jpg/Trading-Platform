@@ -805,6 +805,11 @@ The owner is a beginner. Explain changes in plain language, keep steps small, an
   rate; MICH (FRED shows it a month late) vs EXPINF1YR at 1 decimal, the CPI's 12-month change by date, and a record
   against the CPI over the following 12 months (median misses, share of months households were closer, months left
   out for a missing CPI named); a yield month whose last reading isn't within 6 days of its end is skipped (nearMonthEnd).
+- Macro → Jobs market adds "Unemployment against its natural rate" and Growth this quarter adds "Households behind on
+  their cards" (no helper change; src/macro/slackCards.ts pure + slackCardsView.ts): UNRATE - NROU of the month's own
+  quarter (CBO, projected ahead), 1 decimal as printed, share of months tighter since 1949, year-earlier gap by date
+  (Oct 2025 missing, named); DRCCLACBS (+ DRCLACBS) with year change, place since 1991, and the card rate's change over
+  the year before each NBER recession since (only the quarter just before; no fitted warning line).
 - Research → Financials → As reported (default; Standard = the old same-lines-for-everyone view): helper/engine/
   asreported.py reads the filing's own layout (presentation linkbase _pre.xml, schema role titles, every label role,
   instance) and returns each statement and "(Details)" note as rows (heading/line/total/member, depth, values per
