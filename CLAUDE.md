@@ -799,11 +799,12 @@ The owner is a beginner. Explain changes in plain language, keep steps small, an
   filled); Chicago Fed CFNAIMA3 (+ CFNAI month), within NEAR_TREND 0.10 of zero = about trend, no recession line (the
   Chicago Fed's threshold is unchecked).
 - Macro → Inflation expected adds "What the 10-year yield is made of" and "Households against markets" (no helper change;
-  src/macro/inflationParts.ts pure + inflationPartsView.ts, blocks via fred.ts subBlock, bar classes yp-*): DGS10 on the
+  src/macro/inflationParts.ts pure + inflationPartsView.ts, blocks via fred.ts subBlock, classes yp-* and hh-bars): DGS10 on the
   last trading day of the month before each Cleveland Fed estimate (measured best fit) = REAINTRATREARAT10Y +
   EXPINF10YR + the rest (inflation risk premium + zero-coupon/par gap + misfit, named so); DFII10 that day vs the real
   rate; MICH (FRED shows it a month late) vs EXPINF1YR at 1 decimal, the CPI's 12-month change by date, and a record
-  against the CPI over the following 12 months (median misses, share of months households were closer).
+  against the CPI over the following 12 months (median misses, share of months households were closer, months left
+  out for a missing CPI named); a yield month whose last reading isn't within 6 days of its end is skipped (nearMonthEnd).
 - Research → Financials → As reported (default; Standard = the old same-lines-for-everyone view): helper/engine/
   asreported.py reads the filing's own layout (presentation linkbase _pre.xml, schema role titles, every label role,
   instance) and returns each statement and "(Details)" note as rows (heading/line/total/member, depth, values per

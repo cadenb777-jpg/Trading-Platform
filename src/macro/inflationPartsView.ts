@@ -115,8 +115,13 @@ export function householdBlock(): HTMLElement {
         ...(x.cpi != null ? [{ label: 'CPI, past year', rate: x.cpi / 100, kind: 'base' as const }] : []),
       ];
       body.replaceChildren(
-        h('div', { class: 'md-head' }, h('b', { class: 'md-value num' }, `${x.gap > 0 ? '+' : ''}${signed(x.gap, 1)} pts`), h('span', { class: 'muted small' }, `households over the model, ${monthLabel(x.month)}`)),
-        rateBars(rows, `Expected inflation over the next year, ${monthLabel(x.month)}`),
+        h(
+          'div',
+          { class: 'md-head' },
+          h('b', { class: 'md-value num' }, `${signed(Math.abs(x.gap), 1)} pts`),
+          h('span', { class: 'muted small' }, `${x.gap === 0 ? 'between households and the model' : x.gap > 0 ? 'households above the model' : 'households below the model'}, ${monthLabel(x.month)}`),
+        ),
+        h('div', { class: 'hh-bars' }, rateBars(rows, `Expected inflation over the next year, ${monthLabel(x.month)}`)),
         h('p', { class: 'small' }, householdWords(x)),
         cpi == null ? h('p', { class: 'muted small' }, 'The CPI (CPIAUCSL) couldn’t be loaded right now, so there is no actual inflation or record.') : '',
         h(

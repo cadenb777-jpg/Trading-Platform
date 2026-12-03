@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { householdWords, households, lastOfMonth, makeup, makeupWords, stackParts, yearOver, type Point } from './inflationParts';
+import { householdWords, households, lastOfMonth, makeup, makeupWords, nearMonthEnd, stackParts, yearOver, type Point } from './inflationParts';
 
 const p = (time: string, value: number): Point => ({ time, value });
 
@@ -12,10 +12,13 @@ const DFII10 = [p('2026-09-30', 2.93), p('2026-10-29', 2.63), p('2026-10-30', 2.
 const REAL1 = [p('2026-10-01', 1.48806663), p('2026-11-01', 1.11048678)];
 
 describe('What the 10-year yield is made of', () => {
-  it('takes the last reading of each month', () => {
+  it('takes the last reading of each month, only when it is near the month’s end', () => {
     const m = lastOfMonth([p('2026-10-30', 4.94), p('2026-10-29', 4.98), p('2026-11-02', 5.01), p('2026-10-31', NaN)]);
     expect(m.get('2026-10')).toEqual(p('2026-10-30', 4.94));
-    expect(m.get('2026-11')).toEqual(p('2026-11-02', 5.01));
+    // a series that stops on Nov 2 (a stale saved copy) has no November month-end
+    expect(m.has('2026-11')).toBe(false);
+    // Oct 30 2026 was a Friday (31st a Saturday); Dec 31 2027 a Friday; Feb 25 2027 is 4 days from the end (28 days)
+    expect([nearMonthEnd('2026-10-30'), nearMonthEnd('2027-12-31'), nearMonthEnd('2027-02-25'), nearMonthEnd('2027-02-22'), nearMonthEnd('2026-11-18')]).toEqual([true, true, true, false, false]);
   });
 
   it('splits the yield on the day before the estimate, parts adding up as printed', () => {
@@ -86,8 +89,9 @@ describe('Households against markets', () => {
     expect(x.record).toMatchObject({ months: 3, surveyCloser: 3, since: '1982-01-01', until: '1982-03-01' });
     expect(x.record!.surveyMiss).toBeCloseTo(5.1 - (97.9 / 94.4 - 1) * 100, 10);
     expect(x.record!.modelMiss).toBeCloseTo(6.3877317 - (98.1 / 94.7 - 1) * 100, 10);
+    expect(x.record!.skipped).toEqual([]);
     expect(householdWords(x)).toBe(
-      'In October 2026 households expected prices to rise 4.7% over the next year; the Cleveland Fed’s model, 3.0%. Households were 1.7 points higher. The highest of 4 months since 1982 (median −1.3). The CPI’s 12-month change to October 2026 can’t be worked out: FRED has no index for October 2025 (it isn’t estimated). Their record against what the CPI did over the following year, January 1982 to March 1982: Households missed by less (median miss 1.4 points for households, 2.8 for the model), and households were closer in 100% of 3 months.',
+      'In October 2026 households expected prices to change by 4.7% over the next year; the Cleveland Fed’s model, 3.0%. Households were 1.7 points higher. The highest of 4 months since 1982 (median −1.3). The CPI’s 12-month change to October 2026 can’t be worked out: FRED has no index for October 2025 (it isn’t estimated). Their record against what the CPI did over the following year, January 1982 to March 1982: households missed by less (median miss 1.4 points for households, 2.8 for the model), and households were closer in 100% of 3 months.',
     );
   });
 
@@ -96,7 +100,27 @@ describe('Households against markets', () => {
     expect(x.cpi).toBeCloseTo((336.298 / 324.245 - 1) * 100, 10);
     expect(householdWords(x)).toMatch(/Households were 1\.9 points higher\. Prices actually rose 3\.7% over the year to September 2026 \(CPI\)\.$/);
     const y = households([p('1982-01-01', 9)], [p('1982-01-01', 4)], CPI)!;
-    expect(householdWords(y)).toMatch(/The model missed by less \(median miss 5\.3 points for households, 0\.3 for the model\), and households were closer in 0% of 1 month\.$/);
+    expect(householdWords(y)).toMatch(/the model missed by less \(median miss 5\.3 points for households, 0\.3 for the model\), and households were closer in 0% of 1 month\.$/);
     expect(households([], EXP1, CPI)).toBeNull();
+  });
+
+  it('says a CPI fall as a fall, a month not yet published as such, and names months the record left out', () => {
+    // 2009: the CPI fell over the year to July (FRED CPIAUCSL 219.016 in Jul 2008, 214.726 in Jul 2009; MICH 2.9, EXPINF1YR
+    // 1.5522347 that month): 214.726 / 219.016 - 1 = -1.96%
+    const fell = households([p('2009-07-01', 2.9)], [p('2009-07-01', 1.5522347)], [p('2008-07-01', 219.016), p('2009-07-01', 214.726)])!;
+    expect(fell.cpi).toBeCloseTo((214.726 / 219.016 - 1) * 100, 10);
+    expect(householdWords(fell)).toMatch(/the Cleveland Fed’s model, 1\.6%\. Households were 1\.3 points higher\. Prices actually fell 2\.0% over the year to July 2009 \(CPI\)\.$/);
+    // the CPI stops at October 2026, the survey and model reach November 2026: not out yet, not "never published"
+    const pending = households([p('2026-11-01', 4.5)], [p('2026-11-01', 3.1)], CPI)!;
+    expect([pending.cpiMissing, pending.cpiPending]).toEqual(['2026-11-01', true]);
+    expect(householdWords(pending)).toMatch(/The CPI for November 2026 isn’t out yet, so there is no actual 12-month change to set beside it\.$/);
+    // a record across a missing CPI month: Feb 1982's year-ahead CPI (Feb 1983) is missing, so it is left out and named
+    const gap = households(MICH.slice(0, 3), EXP1.slice(0, 3), CPI.filter((q) => q.time !== '1983-02-01'))!;
+    expect(gap.record).toMatchObject({ months: 2, skipped: ['1982-02-01'] });
+    expect(householdWords(gap)).toMatch(/Left out for a missing CPI reading: February 1982\.$/);
+    // a gap below the model, and a history where every month is the same
+    const below = households([p('2026-01-01', 2.5), p('2026-02-01', 2.5)], [p('2026-01-01', 3), p('2026-02-01', 3)], [])!;
+    expect([below.gap, below.cpiMissing]).toEqual([-0.5, null]);
+    expect(householdWords(below)).toBe('In February 2026 households expected prices to change by 2.5% over the next year; the Cleveland Fed’s model, 3.0%. Households were 0.5 points lower. The same as in the other month since 2026.');
   });
 });

@@ -40,7 +40,16 @@ function median(xs: number[]): number | null {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
-/** The last reading of each calendar month ('2026-10' -> Oct 30's point), daily series in any order. */
+/** Within the last 6 calendar days of its month: a month's last trading day always is (a weekend plus a holiday
+ * moves it back 3 days at most), so a reading earlier than that means the series stops mid-month. */
+export function nearMonthEnd(iso: string): boolean {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return d > days - 6;
+}
+
+/** The last reading of each calendar month ('2026-10' -> Oct 30's point), daily series in any order; a month whose
+ * last reading isn't near its end (a saved copy or a feed that stops mid-month) is left out. */
 export function lastOfMonth(daily: Point[]): Map<string, Point> {
   const out = new Map<string, Point>();
   for (const p of finite(daily)) {
@@ -48,6 +57,7 @@ export function lastOfMonth(daily: Point[]): Map<string, Point> {
     const was = out.get(k);
     if (!was || p.time > was.time) out.set(k, p);
   }
+  for (const [k, p] of out) if (!nearMonthEnd(p.time)) out.delete(k);
   return out;
 }
 
@@ -148,6 +158,7 @@ function standingWords(s: Standing, digits = 2): string {
   const hi = sharePct(s.lower, s.months);
   const lo = sharePct(s.higher, s.months);
   const typ = s.typical == null ? '' : ` (median ${signed(s.typical, digits)})`;
+  if (s.higher === 0 && s.lower === 0) return ` The same as in the other ${s.months === 2 ? 'month' : `${s.months - 1} months`} since ${from}.`;
   if (s.higher === 0) return ` The highest of ${s.months} months since ${from}${typ}.`;
   if (s.lower === 0) return ` The lowest of ${s.months} months since ${from}${typ}.`;
   return s.value >= (s.typical ?? s.value) ? ` Higher than in ${hi}% of months since ${from}${typ}.` : ` Lower than in ${lo}% of months since ${from}${typ}.`;
@@ -188,11 +199,14 @@ export interface Households {
   model: number;
   gap: number;
   history: Standing;
-  /** the CPI's actual 12-month change to the same month (null + the missing month when it can't be worked out) */
+  /** the CPI's actual 12-month change to the same month (null + the missing month when it can't be worked out; pending
+   * = that month is newer than the CPI's newest, so not published yet rather than never) */
   cpi: number | null;
   cpiMissing: string | null;
-  /** each month's figures against the CPI change over the next 12 months (null when no month has both ends) */
-  record: { months: number; surveyMiss: number; modelMiss: number; surveyCloser: number; since: string; until: string } | null;
+  cpiPending: boolean;
+  /** each month's figures against the CPI change over the next 12 months (null when no month has both ends); skipped =
+   * months inside since..until left out because the CPI at one end is missing */
+  record: { months: number; surveyMiss: number; modelMiss: number; surveyCloser: number; since: string; until: string; skipped: string[] } | null;
 }
 
 export function households(survey: Point[], model1: Point[], cpiIndex: Point[]): Households | null {
@@ -209,11 +223,15 @@ export function households(survey: Point[], model1: Point[], cpiIndex: Point[]):
   const sMiss: number[] = [];
   const mMiss: number[] = [];
   const done: string[] = [];
+  const skipped: string[] = [];
   let closer = 0;
   for (const k of both) {
     const ahead = cpi.get(shiftMonths(k, 12));
     const now = cpi.get(k);
-    if (ahead == null || now == null) continue;
+    if (ahead == null || now == null) {
+      skipped.push(k);
+      continue;
+    }
     const actual = (ahead / now - 1) * 100;
     const a = Math.abs(s.get(k)! - actual);
     const b = Math.abs(m.get(k)! - actual);
@@ -229,26 +247,46 @@ export function households(survey: Point[], model1: Point[], cpiIndex: Point[]):
     gap: rounded(sv - mv, 1),
     history: standing(pairs, s.get(last)! - m.get(last)!),
     cpi: yo.value,
-    cpiMissing: yo.missing,
-    record: done.length ? { months: done.length, surveyMiss: median(sMiss)!, modelMiss: median(mMiss)!, surveyCloser: closer, since: `${done[0]}-01`, until: `${done[done.length - 1]}-01` } : null,
+    cpiMissing: cpi.size ? yo.missing : null,
+    cpiPending: cpi.size > 0 && yo.missing != null && monthOf(yo.missing) > [...cpi.keys()].sort().pop()!,
+    record: done.length
+      ? {
+          months: done.length,
+          surveyMiss: median(sMiss)!,
+          modelMiss: median(mMiss)!,
+          surveyCloser: closer,
+          since: `${done[0]}-01`,
+          until: `${done[done.length - 1]}-01`,
+          skipped: skipped.filter((k) => k > done[0] && k < done[done.length - 1]).map((k) => `${k}-01`),
+        }
+      : null,
   };
 }
 
 export function householdWords(x: Households): string {
-  let t = `In ${month(x.month)} households expected prices to rise ${x.survey.toFixed(1)}% over the next year; the Cleveland Fed’s model, ${x.model.toFixed(1)}%.`;
+  const pc1 = (v: number) => `${signed(v, 1)}%`;
+  let t = `In ${month(x.month)} households expected prices to change by ${pc1(x.survey)} over the next year; the Cleveland Fed’s model, ${pc1(x.model)}.`;
   t += x.gap === 0 ? ' The two agreed.' : ` Households were ${Math.abs(x.gap).toFixed(1)} points ${x.gap > 0 ? 'higher' : 'lower'}.`;
   t += standingWords(x.history, 1);
   t +=
     x.cpi != null
-      ? ` Prices actually rose ${signed(x.cpi, 1)}% over the year to ${month(x.month)} (CPI).`
+      ? rounded(x.cpi, 1) === 0
+        ? ` Prices were unchanged over the year to ${month(x.month)} (CPI).`
+        : ` Prices actually ${x.cpi > 0 ? 'rose' : 'fell'} ${signed(Math.abs(x.cpi), 1)}% over the year to ${month(x.month)} (CPI).`
       : x.cpiMissing
-        ? ` The CPI’s 12-month change to ${month(x.month)} can’t be worked out: FRED has no index for ${month(x.cpiMissing)} (it isn’t estimated).`
+        ? x.cpiPending
+          ? ` The CPI for ${month(x.cpiMissing)} isn’t out yet, so there is no actual 12-month change to set beside it.`
+          : ` The CPI’s 12-month change to ${month(x.month)} can’t be worked out: FRED has no index for ${month(x.cpiMissing)} (it isn’t estimated).`
         : '';
   if (x.record) {
     const r = x.record;
     const share = sharePct(r.surveyCloser, r.months);
-    const who = rounded(r.surveyMiss, 1) < rounded(r.modelMiss, 1) ? 'Households missed by less' : rounded(r.surveyMiss, 1) > rounded(r.modelMiss, 1) ? 'The model missed by less' : 'Both missed by about the same';
+    const who = rounded(r.surveyMiss, 1) < rounded(r.modelMiss, 1) ? 'households missed by less' : rounded(r.surveyMiss, 1) > rounded(r.modelMiss, 1) ? 'the model missed by less' : 'both missed by about the same';
     t += ` Their record against what the CPI did over the following year, ${month(r.since)} to ${month(r.until)}: ${who} (median miss ${signed(r.surveyMiss, 1)} points for households, ${signed(r.modelMiss, 1)} for the model), and households were closer in ${share}% of ${r.months} month${r.months === 1 ? '' : 's'}.`;
+    if (r.skipped.length) {
+      const names = r.skipped.slice(0, 3).map(month).join(', ');
+      t += ` Left out for a missing CPI reading: ${names}${r.skipped.length > 3 ? ` and ${r.skipped.length - 3} more` : ''}.`;
+    }
   }
   return t;
 }
