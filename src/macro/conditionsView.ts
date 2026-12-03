@@ -7,6 +7,7 @@ import { asOfStamp } from '../ui/dataHealth';
 import { h } from '../ui/dom';
 import { infoTip } from '../ui/glossary';
 import { rangeTrack } from '../ui/viz';
+import { cardBlock } from './slackCardsView';
 import { activityBlock } from './wagesActivityView';
 import { conditions, conditionsWords, nowcast, nowcastWords, quarterLabel, rounded, signed } from './conditions';
 import { failed, link, older, panel, raw } from './fred';
@@ -39,7 +40,7 @@ function growthPanel(): HTMLElement {
     () => body.replaceChildren(failed(() => section, 'GDPNow', growthPanel)),
   );
   // the activity block loads on its own: a failure there never hides the nowcast
-  section.append(activityBlock());
+  section.append(activityBlock(), cardBlock());
   return section;
 }
 

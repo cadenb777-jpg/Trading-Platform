@@ -798,6 +798,18 @@ The owner is a beginner. Explain changes in plain language, keep steps small, an
   with its own Retry): Atlanta Fed FRBATLWGT3MMAUMHWGO, real = tracker - median CPI 12-month of the same month (never
   filled); Chicago Fed CFNAIMA3 (+ CFNAI month), within NEAR_TREND 0.10 of zero = about trend, no recession line (the
   Chicago Fed's threshold is unchecked).
+- Macro → Inflation expected adds "What the 10-year yield is made of" and "Households against markets" (no helper change;
+  src/macro/inflationParts.ts pure + inflationPartsView.ts, blocks via fred.ts subBlock, classes yp-* and hh-bars): DGS10 on the
+  last trading day of the month before each Cleveland Fed estimate (measured best fit) = REAINTRATREARAT10Y +
+  EXPINF10YR + the rest (inflation risk premium + zero-coupon/par gap + misfit, named so); DFII10 that day vs the real
+  rate; MICH (FRED shows it a month late) vs EXPINF1YR at 1 decimal, the CPI's 12-month change by date, and a record
+  against the CPI over the following 12 months (median misses, share of months households were closer, months left
+  out for a missing CPI named); a yield month whose last reading isn't within 6 days of its end is skipped (nearMonthEnd).
+- Macro → Jobs market adds "Unemployment against its natural rate" and Growth this quarter adds "Households behind on
+  their cards" (no helper change; src/macro/slackCards.ts pure + slackCardsView.ts): UNRATE - NROU of the month's own
+  quarter (CBO, projected ahead), 1 decimal as printed, share of months tighter since 1949, year-earlier gap by date
+  (Oct 2025 missing, named); DRCCLACBS (+ DRCLACBS) with year change, place since 1991, and the card rate's change over
+  the year before each NBER recession since (only the quarter just before; no fitted warning line).
 - Research → Financials → As reported (default; Standard = the old same-lines-for-everyone view): helper/engine/
   asreported.py reads the filing's own layout (presentation linkbase _pre.xml, schema role titles, every label role,
   instance) and returns each statement and "(Details)" note as rows (heading/line/total/member, depth, values per

@@ -6,6 +6,7 @@
 import { engineRequest } from '../data/schwab';
 import { h } from '../ui/dom';
 import { openFredWindow } from '../ui/fredWindow';
+import { infoTip } from '../ui/glossary';
 import type { Point } from './conditions';
 
 type Raw = { data: Point[] };
@@ -39,4 +40,10 @@ export function failed(section: () => HTMLElement, what: string, rebuild: () => 
     `${what} couldn’t be loaded from FRED right now. `,
     h('button', { class: 'btn small', type: 'button', onclick: () => section().replaceWith(rebuild()) }, 'Retry'),
   );
+}
+
+/** A block inside a panel (Pay, Activity, the 10-year's parts, households) with its own title, info tip and as-of stamp,
+ * so it loads and fails on its own. */
+export function subBlock(title: string, term: string, body: HTMLElement, stamp: HTMLElement): HTMLElement {
+  return h('div', { class: 'wa-block' }, h('h4', { class: 'exp-sub' }, h('span', { class: 'exp-sub-title' }, title, ' ', infoTip(term)), h('span', { class: 'spacer' }), stamp), body);
 }
