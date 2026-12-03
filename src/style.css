@@ -11376,8 +11376,28 @@ tr.tick-down > td.num, .stat-card.tick-down .stat-value { animation: tick-down 1
 .und-panel { container-type: inline-size; }
 .und-panel .viz-track-bar { background: color-mix(in srgb, var(--muted) 30%, transparent); }
 /* Macro → Pay (Jobs market) and Activity (Growth this quarter) blocks under the panel's main reading */
+.exp-sub-title { min-width: 0; }
 .wa-block { margin-top: var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--border); }
 .wa-block .viz-track-bar { background: color-mix(in srgb, var(--muted) 30%, transparent); }
+/* Macro → Inflation expected: the 10-year yield's parts end to end (inflationPartsView.ts) */
+.yp-fig { margin: var(--sp-2) 0; }
+.yp-track { position: relative; height: 16px; margin: 10px 0 6px; background: color-mix(in srgb, var(--muted) 14%, transparent); border-radius: 2px; }
+.yp-seg { position: absolute; top: 0; bottom: 0; }
+.yp-seg.real, .yp-key.real { background: var(--viz-1); }
+.yp-seg.inf, .yp-key.inf { background: var(--viz-2); }
+.yp-seg.rest, .yp-key.rest { background: var(--viz-3); }
+.yp-seg.neg, .yp-key.neg { background: repeating-linear-gradient(135deg, var(--viz-3) 0 3px, transparent 3px 6px); outline: 1px solid var(--viz-3); outline-offset: -1px; }
+.yp-mark { position: absolute; top: -6px; bottom: -6px; width: 2px; margin-left: -1px; }
+.yp-mark.yield, .yp-key.yield { background: var(--text-strong); }
+.yp-mark.tips, .yp-key.tips { background: var(--label); }
+.yp-mark.tips { top: -4px; bottom: -4px; }
+.yp-zero { position: absolute; top: -3px; bottom: -3px; width: 1px; background: var(--muted); }
+.yp-legend { display: flex; flex-wrap: wrap; gap: 4px var(--sp-3); margin: 0; padding: 0; list-style: none; }
+.yp-legend li { display: flex; align-items: center; gap: 6px; }
+.yp-legend span { color: var(--muted); }
+.yp-legend b { color: var(--text-strong); font-weight: 600; }
+.yp-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.yp-key.line { width: 3px; height: 12px; border-radius: 0; }
 /* Macro → Recession check (Sahm rule) */
 .sahm-panel .viz-range { max-width: 34rem; }
 /* a neutral track: low is the good end here, so no red-to-green gradient */
