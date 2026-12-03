@@ -288,7 +288,7 @@ whenever the owner repeats or adds one.
   fit; the TIPS yield sat 0.34 points above the model's real rate. Households expected 4.7% for October 2026 against the
   model's 3.0% (1.7 points higher, above 88% of months since 1982); against what the CPI did over the following year
   (Jan 1982 to Sep 2025) the model missed by a median 0.7 points and households by 1.0, households closer in 48% of 524
-  months · proposed · backlog A44-A45. Lessons: test which day a model's numbers belong to before subtracting them from
+  months · proposed (#103) · backlog A44-A45. Lessons: test which day a model's numbers belong to before subtracting them from
   a market price (the leftover moved a median 0.10 points a month against the yield on the last trading day before the
   estimate, 0.17 against the monthly average); FRED shows the Michigan survey a month late by agreement, said on
   screen; a survey published to one decimal is compared at one decimal.
