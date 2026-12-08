@@ -2,6 +2,6 @@
 # Vetted: PySide6 = Qt for Python by The Qt Company (pyside@qt-project.org; LGPL, used unmodified as a library).
 # Qt WebEngine (the Chromium engine that draws the website) is its own package since Qt 6.12.
 # Windows 64-bit and macOS 14 or newer; first download about 150-250 MB.
-PySide6-Essentials>=6.12,<7
+PySide6-Essentials>=6.12.1,<7
 PySide6-Addons>=6.12,<7
 PySide6-WebEngine>=6.12.0.140,<7
