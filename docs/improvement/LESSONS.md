@@ -316,3 +316,9 @@ whenever the owner repeats or adds one.
   recessions began. The first draft also said "not before them", checked only on the medians; the review caught that
   two recessions (1990: 5.0%, 2020: 4.1%) began with growth below a typical week, so each half of a claim is now
   checked case by case before it is printed.
+- 2026-12-14 · Bonds → Credit and reserves: deposits at small against large banks (+4.2% against +8.0% over the year to
+  2026-12-02; only 4% of weeks since 1986 had small banks further behind) and discount window borrowing ($8.9 billion,
+  higher than 89% of weeks since 2002) · proposed (PRNUM, stacked on #112) · backlog A52-A53. Lesson: the small-bank
+  series starts years before the large one, and its first weeks of the split (April 1985, -11.5% in 4 weeks) read as the
+  worst run on record; records are now taken only over weeks where both series and their earlier readings exist, so the
+  worst 4 weeks are March 2023 (-4.1%), and the info tip says reclassifications can move single weeks.
