@@ -310,7 +310,7 @@ whenever the owner repeats or adds one.
   calls it a record, not a warning. Count overlapping windows once before writing a conclusion.
 - 2026-12-14 · #111 (debt payments against income, banks' card lending) · approved (merged by the owner on 2026-12-14).
 - 2026-12-14 · Bank lending week by week (Macro → Growth this quarter: +7.8% on a year to 2026-12-02, 4.1% after the CPI)
-  and commercial property loans behind (Bonds → Credit and reserves: 1.48% in Q3 2026, down 0.09) · proposed (PRNUM) ·
+  and commercial property loans behind (Bonds → Credit and reserves: 1.48% in Q3 2026, down 0.09) · proposed (#112) ·
   backlog A50-A51. Lesson: in the week before each of the 6 recessions since 1980 began, loan growth was 4.1% to 12.8%
   (median 9.2% against a 7.1% median week) and it was lower a year later in all 6, so the page says lending slowed once
   recessions began. The first draft also said "not before them", checked only on the medians; the review caught that
