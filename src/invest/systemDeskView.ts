@@ -89,5 +89,7 @@ export function systemPanel(): HTMLElement {
     );
   };
   whenReady(body, el, go, systemReady);
+  // the property block needs only FRED through macro.series, so an older helper still shows it under the update line
+  if (!systemReady()) body.append(block('Property loans behind', 'creLoans', creBody()));
   return el;
 }

@@ -130,13 +130,23 @@ const dayLabel = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocale
 export function loanGrowthWords(x: LoanGrowth, usrecLoaded: boolean): string {
   let t = `In the week to ${dayLabel(x.week)} US banks held $${(x.level / 1000).toFixed(2)} trillion of loans and leases`;
   if (x.year == null) return `${t}. There is no reading a year earlier to compare with.`;
-  t += `, ${rounded(x.year, 1) < 0 ? 'down' : 'up'} ${pct1(Math.abs(x.year))} on a year earlier`;
+  const yr = rounded(x.year, 1);
+  t += yr === 0 ? ', unchanged on a year earlier' : `, ${yr < 0 ? 'down' : 'up'} ${pct1(Math.abs(x.year))} on a year earlier`;
   t += x.pace != null ? ` (over the last 13 weeks, a pace of ${pct1(x.pace)} a year).` : '.';
-  if (x.real != null && x.cpiMonth) t += ` After prices (the CPI rose ${pct1(x.cpi!)} over the year to ${monthYear(x.cpiMonth)}), that is ${x.real === 0 ? 'no real growth' : `${pct1(x.real)} real growth`}.`;
+  if (x.real != null && x.cpiMonth) {
+    const c = rounded(x.cpi!, 1);
+    const prices = c === 0 ? 'the CPI was unchanged' : `the CPI ${c > 0 ? 'rose' : 'fell'} ${pct1(Math.abs(c))}`;
+    t += ` After prices (${prices} over the year to ${monthYear(x.cpiMonth)}), that is ${x.real === 0 ? 'no real growth' : `${pct1(x.real)} real growth`}.`;
+  }
   else if (x.cpiMissing) t += ` There is no real growth figure: FRED has no CPI for ${monthYear(x.cpiMissing)} (it isn’t estimated).`;
   if (x.weeks > 1 && x.since && x.median != null) {
     const from = x.since.slice(0, 4);
-    t += ` Faster than in ${sharePct(x.slower, x.weeks)}% of weeks since ${from} (median ${pct1(x.median)}).`;
+    t +=
+      x.slower === 0
+        ? ` The slowest of ${x.weeks} weeks since ${from} (median ${pct1(x.median)}).`
+        : x.faster === 0
+          ? ` The fastest of ${x.weeks} weeks since ${from} (median ${pct1(x.median)}).`
+          : ` Faster than in ${sharePct(x.slower, x.weeks)}% of weeks since ${from} (median ${pct1(x.median)}).`;
   }
   if (!usrecLoaded) return `${t} The record around recessions needs the NBER recession dates (FRED USREC), which couldn’t be loaded right now.`;
   const both = x.record.filter((r) => r.after != null);
@@ -151,7 +161,11 @@ export function loanGrowthWords(x: LoanGrowth, usrecLoaded: boolean): string {
     const slowed = both.filter((r) => rounded(r.after!, 1) < rounded(r.before, 1)).length;
     t += ` In the week before each of the ${x.record.length} recessions since ${x.record[0].start.slice(0, 4)} began, loans had grown ${pct1(lo)} to ${pct1(hi)} over the year (median ${pct1(median(vals)!)})`;
     t += both.length ? `, and growth was lower a year later in ${slowed} of ${both.length}` : '';
-    t += slowed === both.length && both.length > 1 && x.median != null && median(vals)! >= x.median ? ': bank lending has slowed after recessions began, not before them.' : '.';
+    // "slowed once they began" needs every case lower a year later; "not before" also needs every week before at or above
+    // the median week (as printed)
+    const allSlowed = both.length > 1 && slowed === both.length;
+    const noneBefore = x.median != null && vals.every((v) => rounded(v, 1) >= rounded(x.median!, 1));
+    t += allSlowed ? (noneBefore ? ': bank lending has slowed after recessions began, not before them.' : ': bank lending has slowed once recessions began.') : '.';
   }
   return t;
 }
@@ -192,7 +206,7 @@ export function creLoans(cre: Point[], prices: Point[]): CreLoans | null {
 export const quarterName = (d: string) => `Q${Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1} ${d.slice(0, 4)}`;
 
 export function creWords(x: CreLoans, pricesLoaded: boolean): string {
-  let t = `In ${quarterName(x.quarter)}, ${x.rate.toFixed(2)}% of commercial real estate loans at US banks (offices, shops, flats and other property, not farmland) were 30 days or more past due`;
+  let t = `In ${quarterName(x.quarter)}, ${x.rate.toFixed(2)}% of commercial real estate loans at US banks (offices, shops, flats and other property, not farmland) were 30 days or more past due or no longer earning interest`;
   if (x.yearAgo != null) {
     const d = rounded(x.rate - x.yearAgo, 2);
     t += d === 0 ? ', the same as a year earlier.' : `, ${d > 0 ? 'up' : 'down'} ${Math.abs(d).toFixed(2)} points from ${x.yearAgo.toFixed(2)}% a year earlier.`;
@@ -203,7 +217,10 @@ export function creWords(x: CreLoans, pricesLoaded: boolean): string {
       x.higher === 0
         ? ` The highest of ${x.quarters} quarters since ${from}.`
         : ` ${sharePct(x.higher, x.quarters)}% of quarters since ${from} were higher; the highest was ${x.peak.value.toFixed(2)}% in ${quarterName(x.peak.quarter)}${x.peak.quarter === x.since ? ', when the series begins' : ''}.`;
-  if (x.prices) t += ` Commercial property prices were ${rounded(x.prices.change, 1) < 0 ? 'down' : 'up'} ${Math.abs(rounded(x.prices.change, 1)).toFixed(1)}% over the year to ${quarterName(x.prices.quarter)}.`;
+  if (x.prices) {
+    const c = rounded(x.prices.change, 1);
+    t += c === 0 ? ` Commercial property prices were unchanged over the year to ${quarterName(x.prices.quarter)}.` : ` Commercial property prices were ${c < 0 ? 'down' : 'up'} ${Math.abs(c).toFixed(1)}% over the year to ${quarterName(x.prices.quarter)}.`;
+  }
   else t += pricesLoaded ? ' FRED sent no commercial property price readings right now.' : ' Commercial property prices (FRED COMREPUSQ159N) couldn’t be loaded right now.';
   return t;
 }

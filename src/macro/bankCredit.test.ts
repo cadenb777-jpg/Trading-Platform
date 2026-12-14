@@ -49,7 +49,20 @@ describe('Bank lending, week by week', () => {
       ['2005-01-01', 11, 0.9],
     ]);
     expect(loanGrowthWords(y, true)).toMatch(/In the week before each of the 2 recessions since 2001 began, loans had grown 10\.0% to 11\.0% over the year \(median 10\.5%\), and growth was lower a year later in 2 of 2: bank lending has slowed after recessions began, not before them\.$/);
+    // one recession that began with growth below the median week: only "once recessions began", never "not before"
+    const low = [p('1999-12-29', 100), p('2000-12-27', 101), p('2001-12-26', 101.505), p('2003-12-31', 100), p('2004-12-29', 111), p('2005-12-28', 112), p('2009-12-30', 100), p('2010-12-29', 110), p('2011-12-28', 121)];
+    // yearly: 1.0, 0.5, 11.0, 0.9, 10.0, 10.0 -> median (1.0 + 10.0) / 2 = 5.5; 1.0 before the first recession is below it
+    expect(loanGrowthWords(loanGrowth(low, [], rec)!, true)).toMatch(/and growth was lower a year later in 2 of 2: bank lending has slowed once recessions began\.$/);
     expect(loanGrowth([], CPI, USREC)).toBeNull();
+  });
+
+  it('says a fall in prices as a fall, an unchanged figure as unchanged, and the slowest week as such', () => {
+    // FRED CPIAUCSL: 219.016 in July 2008, 214.726 in July 2009 (-1.96%); loans -2.0% over the same year
+    const x = loanGrowth([p('2008-07-02', 100), p('2009-07-01', 98)], [p('2008-07-01', 219.016), p('2009-07-01', 214.726)], [])!;
+    expect(loanGrowthWords(x, true)).toBe('In the week to Jul 1, 2009 US banks held $0.10 trillion of loans and leases, down 2.0% on a year earlier. After prices (the CPI fell 2.0% over the year to July 2009), that is no real growth.');
+    expect(loanGrowthWords(loanGrowth([p('2008-07-02', 100), p('2009-07-01', 100.01)], [], [])!, true)).toMatch(/, unchanged on a year earlier\./);
+    // 2001-01-03: +10.0%; 2002-01-02: 111 / 110 = +0.9%, the slower of the two
+    expect(loanGrowthWords(loanGrowth([p('2000-01-05', 100), p('2001-01-03', 110), p('2002-01-02', 111)], [], [])!, true)).toMatch(/The slowest of 2 weeks since 2001 \(median 5\.5%\)\./);
   });
 });
 
@@ -59,18 +72,19 @@ describe('Commercial property loans behind', () => {
     const x = creLoans(CRE, [p('2026-01-01', 7.5492240848), p('2026-04-01', 8.8068348464)])!;
     expect(x).toMatchObject({ quarter: '2026-07-01', rate: 1.48, yearAgo: 1.57, quarters: 4, higher: 3, peak: { quarter: '1991-01-01', value: 11.99 } });
     expect(creWords(x, true)).toBe(
-      'In Q3 2026, 1.48% of commercial real estate loans at US banks (offices, shops, flats and other property, not farmland) were 30 days or more past due, down 0.09 points from 1.57% a year earlier. 75% of quarters since 1991 were higher; the highest was 11.99% in Q1 1991, when the series begins. Commercial property prices were up 8.8% over the year to Q2 2026.',
+      'In Q3 2026, 1.48% of commercial real estate loans at US banks (offices, shops, flats and other property, not farmland) were 30 days or more past due or no longer earning interest, down 0.09 points from 1.57% a year earlier. 75% of quarters since 1991 were higher; the highest was 11.99% in Q1 1991, when the series begins. Commercial property prices were up 8.8% over the year to Q2 2026.',
     );
   });
 
   it('says missing prices and a missing year-ago quarter plainly', () => {
     const x = creLoans(CRE.filter((q) => q.time !== '2025-07-01'), [])!;
     expect(x.yearAgo).toBeNull();
-    expect(creWords(x, false)).toMatch(/were 30 days or more past due\. .* Commercial property prices \(FRED COMREPUSQ159N\) couldn’t be loaded right now\.$/);
+    expect(creWords(x, false)).toMatch(/were 30 days or more past due or no longer earning interest\. .* Commercial property prices \(FRED COMREPUSQ159N\) couldn’t be loaded right now\.$/);
     expect(creWords(x, true)).toMatch(/ FRED sent no commercial property price readings right now\.$/);
     // at the top of its history, and a peak that isn't the first quarter
     expect(creWords(creLoans([p('2024-01-01', 1), p('2025-01-01', 3), p('2026-01-01', 3)], [])!, true)).toMatch(/The highest of 3 quarters since 2024\./);
     expect(creWords(creLoans([p('2024-01-01', 1), p('2025-01-01', 3), p('2026-01-01', 2)], [])!, true)).toMatch(/33% of quarters since 2024 were higher; the highest was 3\.00% in Q1 2025\./);
+    expect(creWords(creLoans(CRE, [p('2026-04-01', 0.04)])!, true)).toMatch(/Commercial property prices were unchanged over the year to Q2 2026\.$/);
     expect(creLoans([], [])).toBeNull();
   });
 });

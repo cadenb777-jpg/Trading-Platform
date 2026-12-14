@@ -97,8 +97,8 @@ export function creBody(): HTMLElement {
           'div',
           { class: 'md-head' },
           h('b', { class: 'md-value num' }, `${x.rate.toFixed(2)}%`),
-          h('span', { class: 'muted small' }, `30+ days late, ${quarterName(x.quarter)}`),
-          themedSpark(recent, null, 'Commercial real estate loans 30+ days late at US banks, last 10 years (quarterly, %)'),
+          h('span', { class: 'muted small' }, `30+ days late or not earning interest, ${quarterName(x.quarter)}`),
+          themedSpark(recent, null, 'Commercial real estate loans 30+ days late or not earning interest at US banks, last 10 years (quarterly, %)'),
         ),
         h('p', { class: 'small' }, creWords(x, prices != null)),
         h(
