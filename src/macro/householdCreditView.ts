@@ -50,7 +50,7 @@ export function debtServiceBlock(): HTMLElement {
           link('MDSP', 'Mortgage debt service payments as a percent of disposable personal income (Federal Reserve)', '%'),
           ', ',
           link('CDSP', 'Consumer debt service payments as a percent of disposable personal income (Federal Reserve)', '%'),
-          ` (quarterly, seasonally adjusted; FRED has it from ${x.since.slice(0, 4)}) and `,
+          ` (quarterly, seasonally adjusted; history from ${x.since.slice(0, 4)}) and `,
           link('USREC', 'NBER recession months', 'pts'),
           '. Required payments of interest and principal, estimated by the Fed. Dynan, Johnson and Pence (2003). A reading of the economy, not a market signal.',
         ),
@@ -60,22 +60,33 @@ export function debtServiceBlock(): HTMLElement {
   return el;
 }
 
-const READ_LABEL = { tightening: 'Tightened', steady: 'About steady', easing: 'Eased' } as const;
+const READ_LABEL = { tightening: 'Tightening', steady: 'About steady', easing: 'Easing' } as const;
 
-/** What happened to late card payments around past surveys, by what banks did (a record, no fitted rule). */
+/** What happened to late card payments around past spells of surveys, by what banks did (a record, no fitted rule). */
 function recordTable(x: CardLending): HTMLElement {
   // signed figures keep the table narrow on a phone; the words above say them as rises and falls
-  const cell = (v: number | null, n: number) =>
-    v == null ? h('td', { class: 'muted', title: 'no survey with both readings' }, '—') : h('td', { class: 'num', title: `median of ${n} survey${n === 1 ? '' : 's'}: ${moveWords(v)} points` }, `${rounded(v, 2) > 0 ? '+' : ''}${signed(v, 2)}`);
+  const cell = (v: number | null, n: number, up: number) =>
+    v == null
+      ? h('td', { class: 'muted', title: 'no spell with a card reading a year apart' }, '—')
+      : h('td', { class: 'num', title: `median of ${n} spell${n === 1 ? '' : 's'}: ${moveWords(v)}; rose in ${up} of ${n}` }, `${rounded(v, 2) > 0 ? '+' : ''}${signed(v, 2)}`);
   return h(
     'table',
     { class: 'data-table lend-table' },
-    h('caption', { class: 'muted small' }, `Change in the share of card balances paid late (median, points), surveys ${monthLabel(x.recordSince!)} to ${monthLabel(x.recordUntil!)}`),
-    h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Banks'), h('th', { scope: 'col' }, 'Surveys'), h('th', { scope: 'col' }, 'Year before'), h('th', { scope: 'col' }, 'Year after'))),
+    h('caption', { class: 'muted small' }, `Change in the share of card balances paid late (median, points) over the year before and after each spell began, spells starting ${monthLabel(x.recordSince!)} to ${monthLabel(x.recordUntil!)}`),
+    h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Banks'), h('th', { scope: 'col' }, 'Spells'), h('th', { scope: 'col' }, 'Year before'), h('th', { scope: 'col' }, 'Year after'))),
     h(
       'tbody',
       {},
-      ...x.record.map((r) => h('tr', { class: r.read === x.read ? 'lend-now' : '' }, h('td', {}, READ_LABEL[r.read], r.read === x.read ? h('span', { class: 'muted small' }, ' (now)') : ''), h('td', { class: 'num' }, String(Math.max(r.beforeN, r.afterN))), cell(r.before, r.beforeN), cell(r.after, r.afterN))),
+      ...x.record.map((r) =>
+        h(
+          'tr',
+          { class: r.read === x.read ? 'lend-now' : '' },
+          h('td', {}, READ_LABEL[r.read], r.read === x.read ? h('span', { class: 'muted small' }, ' (now)') : ''),
+          h('td', { class: 'num' }, String(r.spells)),
+          cell(r.before, r.beforeN, r.beforeUp),
+          cell(r.after, r.afterN, r.afterUp),
+        ),
+      ),
     ),
   );
 }
@@ -106,10 +117,11 @@ export function cardLendingBlock(): HTMLElement {
           value: x.net,
           format: (v) => `${v > 0 ? '+' : ''}${signed(v, 1)}`,
           title: `Most easing to most tightening since ${x.since.slice(0, 4)}`,
+          // a mark outside the loaded range would be pinned to the end of the track, in the wrong place
           marks: [
             { value: -LENDING_STEP, label: 'Broad easing' },
             { value: LENDING_STEP, label: 'Broad tightening' },
-          ],
+          ].filter((m) => m.value >= x.low && m.value <= x.high),
           caption: `Marks: ${LENDING_STEP} points either side of zero, where the reading turns to easing or tightening. Right is tighter.`,
         }),
         h('p', { class: 'small' }, cardLendingWords(x, card != null)),
@@ -119,7 +131,7 @@ export function cardLendingBlock(): HTMLElement {
           { class: 'muted small' },
           'Source: FRED ',
           link('DRTSCLCC', 'Net percentage of banks tightening standards for credit card loans (Senior Loan Officer Survey)', '%'),
-          ` (quarterly, from ${x.since.slice(0, 4)}; positive = more banks tightening than easing) and `,
+          ` (quarterly, history from ${x.since.slice(0, 4)}; positive = more banks tightening than easing) and `,
           link('DRCCLACBS', 'Delinquency rate on credit card loans, all commercial banks (Federal Reserve)', '%'),
           '. Lown and Morgan (2006). A record of what followed, not a forecast or a market signal.',
         ),

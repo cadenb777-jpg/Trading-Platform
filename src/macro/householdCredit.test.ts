@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardLending, cardLendingWords, debtService, debtServiceWords, lendingRead, moveWords, type Point } from './householdCredit';
+import { cardLending, cardLendingWords, debtService, debtServiceWords, lendingRead, moveWords, surveyedQuarter, type Point } from './householdCredit';
 
 const p = (time: string, value: number): Point => ({ time, value });
 
@@ -33,7 +33,13 @@ describe('Debt payments against income', () => {
     );
     // one part missing: no split, and no "don't add up" either
     const one = debtService(TDSP, [], CDSP, USREC)!;
-    expect([one.mortgage, one.partsDisagree]).toEqual([null, false]);
+    expect([one.mortgage, one.partsDisagree, one.partsMissing]).toEqual([null, false, false]);
+    // both parts loaded but without this quarter: said so
+    const late = debtService(TDSP, MDSP.slice(0, 1), CDSP, USREC)!;
+    expect([late.mortgage, late.partsDisagree, late.partsMissing]).toEqual([null, false, true]);
+    expect(debtServiceWords(late)).toMatch(/ FRED has no mortgage and consumer split for Q2 2026 yet\.$/);
+    // parts that are each right but add to 0.01 more than the total as printed (5.83 + 5.29 = 11.12) are left out
+    expect(debtService(TDSP, [p('2026-04-01', 5.834)], [p('2026-04-01', 5.2861)], USREC)!.partsDisagree).toBe(true);
     // at the top of its history, and only one quarter higher
     const top = debtService([p('2024-01-01', 10), p('2025-01-01', 12), p('2026-01-01', 12.004)], [], [], [])!;
     expect(debtServiceWords(top)).toBe('In Q1 2026 households’ required payments on their debts took 12.00% of their income after tax. The same as a year earlier. The highest of 3 quarters since 2024.');
@@ -46,7 +52,7 @@ describe('Debt payments against income', () => {
 describe('Banks’ card lending standards', () => {
   it('reads the survey with the same ±10 words as business lending', () => {
     expect([lendingRead(10), lendingRead(9.9), lendingRead(-10), lendingRead(-9.9)]).toEqual(['tightening', 'steady', 'easing', 'steady']);
-    expect([moveWords(0.004), moveWords(0.375), moveWords(-0.12)]).toEqual(['no change', 'up 0.38', 'down 0.12']);
+    expect([moveWords(0.004), moveWords(0.375), moveWords(-0.12)]).toEqual(['no change', 'up 0.38 points', 'down 0.12 points']);
   });
 
   it('sets the newest survey against its history (FRED DRTSCLCC, downloaded 2026-12-14)', () => {
@@ -62,31 +68,43 @@ describe('Banks’ card lending standards', () => {
     expect(cardLending([], [])).toBeNull();
   });
 
-  it('groups the card delinquency rate’s change a year before and after each survey by what banks did', () => {
-    // hand-worked: surveys in 2001-2003 and card rates a year either side
-    const NET = [p('2001-01-01', 20), p('2002-01-01', 30), p('2003-01-01', 0), p('2004-01-01', -15)];
-    const CARD = [p('2000-01-01', 4.0), p('2001-01-01', 4.5), p('2002-01-01', 4.8), p('2003-01-01', 4.4), p('2004-01-01', 4.1), p('2005-01-01', 3.9)];
+  it('measures each spell once, from the quarter its first survey asked about', () => {
+    // the October survey (FRED 2026-10-01) asks about July to September (FRED's card rate dated 2026-07-01)
+    expect(surveyedQuarter('2026-10-01')).toBe('2026-07');
+    // hand-worked: 2001-04 and 2001-07 are one tightening spell (counted once, from 2001-04), then steady, easing and a
+    // second tightening spell
+    const NET = [p('2001-04-01', 20), p('2001-07-01', 30), p('2001-10-01', 0), p('2002-01-01', -15), p('2002-04-01', 12)];
+    const CARD = [
+      p('2000-01-01', 4.0), p('2000-07-01', 4.2), p('2000-10-01', 4.3), p('2001-01-01', 4.5), p('2001-07-01', 4.6),
+      p('2001-10-01', 4.4), p('2002-01-01', 4.8), p('2002-07-01', 4.5), p('2002-10-01', 4.2), p('2003-01-01', 4.6),
+    ];
     const x = cardLending(NET, CARD)!;
-    // tightening 2001: before 4.5-4.0 = +0.5, after 4.8-4.5 = +0.3; 2002: before +0.3, after 4.4-4.8 = -0.4
-    //   -> medians before (0.5+0.3)/2 = 0.4, after (0.3-0.4)/2 = -0.05
-    // steady 2003: before 4.4-4.8 = -0.4, after 4.1-4.4 = -0.3; easing 2004: before -0.3, after 3.9-4.1 = -0.2
-    expect(x.record.map((r) => [r.read, r.beforeN, r.afterN, Number(r.before!.toFixed(2)), Number(r.after!.toFixed(2))])).toEqual([
-      ['tightening', 2, 2, 0.4, -0.05],
-      ['steady', 1, 1, -0.4, -0.3],
-      ['easing', 1, 1, -0.3, -0.2],
+    // tightening from 2001-04 (card quarter 2001-01): before 4.5 - 4.0 = +0.5, after 4.8 - 4.5 = +0.3
+    //            from 2002-04 (card quarter 2002-01): before 4.8 - 4.5 = +0.3, after 4.6 - 4.8 = -0.2
+    //   -> medians +0.4 and +0.05; rose before in 2 of 2, after in 1 of 2
+    // steady from 2001-10 (2001-07): +0.4 and -0.1; easing from 2002-01 (2001-10): +0.1 and -0.2
+    expect(x.record.map((r) => [r.read, r.spells, r.beforeUp, r.beforeN, r.afterUp, r.afterN, Number(r.before!.toFixed(2)), Number(r.after!.toFixed(2))])).toEqual([
+      ['tightening', 2, 2, 2, 1, 2, 0.4, 0.05],
+      ['steady', 1, 1, 1, 0, 1, 0.4, -0.1],
+      ['easing', 1, 1, 1, 0, 1, 0.1, -0.2],
     ]);
-    expect([x.recordSince, x.recordUntil, x.read, x.previous]).toEqual(['2001-01-01', '2004-01-01', 'easing', null]);
+    expect([x.recordSince, x.recordUntil, x.read, x.previous]).toEqual(['2001-04-01', '2002-04-01', 'tightening', -15]);
     expect(cardLendingWords(x, true)).toBe(
-      'In the January 2004 survey a net 15.0% of banks eased their standards for credit card loans. That is broad easing (10 or more): cards are getting easier to get. 75% of surveys since 2001 were tighter. When banks tightened, the share of card balances paid late had usually already risen (median up 0.40 points over the year before) and then eased (down 0.05 over the year after): tightening has followed late payments more than it has warned of them.',
+      'In the April 2002 survey a net 12.0% of banks tightened their standards for credit card loans (previous survey: −15.0%). That is broad tightening (10 or more): cards are getting harder to get. 40% of surveys since 2001 were tighter. Banks began a spell of broad tightening 2 times since 2001. Late card payments had risen over the year before 2 of 2 (median up 0.40 points) and rose over the year after 1 of 2 (median up 0.05 points). Too few spells, and they point both ways, to read the survey as a warning: it is a record, not a signal.',
     );
   });
 
-  it('says the record neutrally when late payments kept rising after tightening', () => {
-    const x = cardLending([p('2001-01-01', 25)], [p('2000-01-01', 4), p('2001-01-01', 4.2), p('2002-01-01', 4.6)])!;
-    expect(x.record[0]).toMatchObject({ read: 'tightening', before: 0.2, after: 0.4 });
-    expect(x.record[1]).toMatchObject({ read: 'steady', beforeN: 0, before: null });
+  it('starts a new spell after a gap, and says a one-sided record plainly', () => {
+    // a year apart: two spells, and no "previous survey"
+    const x = cardLending([p('2001-04-01', 25), p('2002-04-01', 25)], [p('2000-01-01', 4), p('2001-01-01', 4.2), p('2002-01-01', 4.6), p('2003-01-01', 4.9)])!;
+    expect(x.record[0]).toMatchObject({ read: 'tightening', spells: 2, before: expect.closeTo(0.3, 10), afterUp: 2, afterN: 2 });
+    expect(x.record[1]).toMatchObject({ read: 'steady', spells: 0, beforeN: 0, before: null });
     expect(cardLendingWords(x, true)).toBe(
-      'In the January 2001 survey a net 25.0% of banks tightened their standards for credit card loans. That is broad tightening (10 or more): cards are getting harder to get. Around surveys with broad tightening, the share of card balances paid late moved a median up 0.20 points over the year before and up 0.40 over the year after.',
+      'In the April 2002 survey a net 25.0% of banks tightened their standards for credit card loans. That is broad tightening (10 or more): cards are getting harder to get. No survey since 2001 was tighter. Banks began a spell of broad tightening 2 times since 2001. Late card payments had risen over the year before 2 of 2 (median up 0.30 points) and rose over the year after 2 of 2 (median up 0.35 points). With 2 spells it is a record, not a warning signal.',
     );
+    // card readings that never meet a survey: no record, said so
+    const none = cardLending([p('2001-04-01', 25)], [p('1995-01-01', 3)])!;
+    expect(none.record).toEqual([]);
+    expect(cardLendingWords(none, true)).toMatch(/There is no record against late card payments: the card delinquency rate FRED sent doesn’t reach back to any survey\.$/);
   });
 });

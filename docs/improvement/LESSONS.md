@@ -303,7 +303,8 @@ whenever the owner repeats or adds one.
   rate, households behind on their cards) · approved (merged by the owner on 2026-12-14).
 - 2026-12-14 · Macro → Growth this quarter: debt payments against income (11.11% of income after tax in Q2 2026, 5.83%
   mortgages + 5.28% consumer debt, 4.74 points below the 15.85% peak of Q4 2007) and banks' card lending (a net 4.0% of
-  banks tightened in the October 2026 survey, about steady) · proposed (PRNUM) · backlog A48-A49. Lesson: the record
-  turned the expected story round: over 45 tightening surveys since 1996 late card payments had already risen a median
-  0.38 points over the year before and fell 0.12 over the year after, so the page says tightening followed late
-  payments rather than warning of them; the words are written from the record, never assumed.
+  banks tightened in the October 2026 survey, about steady) · proposed (PRNUM) · backlog A48-A49. Lesson (from the
+  review): counted per survey, 45 tightening surveys since 1996 made it look as if tightening followed late payments
+  (+0.43 before, -0.02 after), but back-to-back surveys share almost the same year of readings; counted once per spell
+  and measured from the quarter the survey asks about, 10 spells point both ways (rose before 7, after 6), so the page
+  calls it a record, not a warning. Count overlapping windows once before writing a conclusion.

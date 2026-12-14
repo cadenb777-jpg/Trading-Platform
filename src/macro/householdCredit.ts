@@ -6,13 +6,14 @@
  * Debt payments against income: the Federal Reserve's household debt service ratio (TDSP: required payments on
  * mortgage and consumer debt as a percent of disposable personal income, quarterly; FRED has it from 2005), split
  * into its mortgage (MDSP) and consumer (CDSP) parts, which the Fed publishes so that they add up to the total; the
- * split is shown only when they do (to the 0.01 point printed). Dynan, Johnson and Pence, "Recent Changes to a Measure
+ * split is shown only when they do as printed (2 decimals). Dynan, Johnson and Pence, "Recent Changes to a Measure
  * of U.S. Household Debt Service", Federal Reserve Bulletin 89 (2003). Figures are compared as printed (2 decimals).
  *
  * Banks' card lending: the Senior Loan Officer Survey's net share of banks tightening standards for credit card loans
  * (DRTSCLCC, quarterly since 1996), with the same +-10 tightening/easing words as the business-lending reading. Its
- * record against the card delinquency rate (DRCCLACBS) over the year before and the year after each survey, grouped by
- * what banks did: a record, no fitted rule (Lown and Morgan, "The Credit Cycle and the Business Cycle", Journal of
+ * record against the card delinquency rate (DRCCLACBS) over the year before and the year after the quarter each spell
+ * of tightening, steady or easing surveys began with (one entry per spell, since back-to-back surveys share almost the
+ * same year of card readings), grouped by what banks did: a record, no fitted rule (Lown and Morgan, "The Credit Cycle and the Business Cycle", Journal of
  * Money, Credit and Banking 38, 2006, on the survey leading lending). Readings, not signals.
  */
 import { rounded, signed } from './conditions';
@@ -33,8 +34,10 @@ export interface DebtService {
   /** the published parts, only when they add up to the total as printed */
   mortgage: number | null;
   consumer: number | null;
-  /** the parts were loaded but didn't add up (so they are left out and the words say so) */
+  /** the parts were loaded but didn't add up as printed (so they are left out and the words say so) */
   partsDisagree: boolean;
+  /** the parts were loaded but have no reading for this quarter */
+  partsMissing: boolean;
   yearAgo: number | null;
   peak: { quarter: string; value: number };
   low: { quarter: string; value: number };
@@ -55,7 +58,7 @@ export function debtService(tdsp: Point[], mdsp: Point[], cdsp: Point[], usrec: 
   const m = byMonth(mdsp, 2).get(q);
   const c = byMonth(cdsp, 2).get(q);
   const both = m != null && c != null;
-  const adds = both && Math.abs(rounded(m + c - total, 2)) <= 0.01;
+  const adds = both && rounded(m + c - total, 2) === 0;
   // the first quarter at the highest (lowest) reading, so a repeat later doesn't move the date
   const pick = (better: (a: number, b: number) => boolean) => keys.reduce((best, k) => (better(t.get(k)!, t.get(best)!) ? k : best), keys[0]);
   const hi = pick((a, b) => a > b);
@@ -67,6 +70,7 @@ export function debtService(tdsp: Point[], mdsp: Point[], cdsp: Point[], usrec: 
     mortgage: adds ? m : null,
     consumer: adds ? c : null,
     partsDisagree: both && !adds,
+    partsMissing: mdsp.length > 0 && cdsp.length > 0 && !both,
     yearAgo: t.get(shiftMonths(q, -12)) ?? null,
     peak: { quarter: `${hi}-01`, value: t.get(hi)! },
     low: { quarter: `${lo}-01`, value: t.get(lo)! },
@@ -97,6 +101,7 @@ export function debtServiceWords(x: DebtService): string {
         : ` The highest since ${from} was ${pc2(x.peak.value)} in ${quarterLabel(x.peak.quarter)}${x.peakBefore ? `, just before the recession that began in ${monthLabel(x.peakBefore)}` : ''}; today is ${pts2(below)} below it, and ${x.higher === 1 ? `only one quarter since ${from} was` : `${sharePct(x.higher, x.quarters)}% of quarters since ${from} were`} higher.`;
   }
   if (x.partsDisagree) t += ' The mortgage and consumer parts FRED sent don’t add up to the total, so they are left out.';
+  else if (x.partsMissing) t += ` FRED has no mortgage and consumer split for ${quarterLabel(x.quarter)} yet.`;
   return t;
 }
 
@@ -108,10 +113,15 @@ export const lendingRead = (net: number): LendingRead => (net >= LENDING_STEP ? 
 
 export interface RecordRow {
   read: LendingRead;
-  /** surveys with the card rate both a year before and at the survey quarter / at it and a year after */
+  /** spells of this kind (runs of consecutive quarterly surveys with the same reading; a gap ends a spell) whose
+   * surveyed quarter has a card rate */
+  spells: number;
+  /** spells with the card rate a year before / a year after, and how many of those saw it rise */
   beforeN: number;
   afterN: number;
-  /** median change of the card delinquency rate (points, as printed) over the year before / after the survey */
+  beforeUp: number;
+  afterUp: number;
+  /** median change of the card delinquency rate (points, as printed) over the year before / after the spell began */
   before: number | null;
   after: number | null;
 }
@@ -127,7 +137,7 @@ export interface CardLending {
   tighter: number;
   looser: number;
   since: string;
-  /** rows tightening, steady, easing; empty when the card rate isn't loaded */
+  /** rows tightening, steady, easing; empty when no card reading meets a survey */
   record: RecordRow[];
   recordSince: string | null;
   recordUntil: string | null;
@@ -140,6 +150,10 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 };
 
+/** The quarter a survey asks about: banks answer for the three months before the survey month, so the October
+ * survey (FRED date 2026-10-01) describes July to September (FRED's card rate dated 2026-07-01). */
+export const surveyedQuarter = (survey: string) => shiftMonths(survey, -3);
+
 export function cardLending(net: Point[], card: Point[]): CardLending | null {
   const n = byMonth(net, 1);
   const keys = [...n.keys()].sort();
@@ -147,20 +161,35 @@ export function cardLending(net: Point[], card: Point[]): CardLending | null {
   const q = keys[keys.length - 1];
   const v = n.get(q)!;
   const c = byMonth(card, 2);
-  const groups = new Map<LendingRead, { before: number[]; after: number[] }>((['tightening', 'steady', 'easing'] as const).map((r) => [r, { before: [], after: [] }]));
+  // one entry per spell, measured from its first survey: back-to-back surveys share almost the same year of card
+  // readings, so counting each one would count one episode many times
+  const groups = new Map<LendingRead, { spells: number; before: number[]; after: number[] }>((['tightening', 'steady', 'easing'] as const).map((r) => [r, { spells: 0, before: [], after: [] }]));
   const used: string[] = [];
-  for (const k of keys) {
-    const now = c.get(k);
-    if (now == null) continue;
-    const g = groups.get(lendingRead(n.get(k)!))!;
-    const ago = c.get(shiftMonths(k, -12));
-    const next = c.get(shiftMonths(k, 12));
+  keys.forEach((k, i) => {
+    const read = lendingRead(n.get(k)!);
+    const starts = i === 0 || lendingRead(n.get(keys[i - 1])!) !== read || shiftMonths(keys[i - 1], 3) !== k;
+    const at = surveyedQuarter(k);
+    const now = c.get(at);
+    if (!starts || now == null) return;
+    const g = groups.get(read)!;
+    g.spells++;
+    const ago = c.get(shiftMonths(at, -12));
+    const next = c.get(shiftMonths(at, 12));
     if (ago != null) g.before.push(rounded(now - ago, 2));
     if (next != null) g.after.push(rounded(next - now, 2));
-    if (ago != null || next != null) used.push(k);
-  }
+    used.push(k);
+  });
   const record: RecordRow[] = used.length
-    ? [...groups].map(([read, g]) => ({ read, beforeN: g.before.length, afterN: g.after.length, before: median(g.before), after: median(g.after) }))
+    ? [...groups].map(([read, g]) => ({
+        read,
+        spells: g.spells,
+        beforeN: g.before.length,
+        afterN: g.after.length,
+        beforeUp: g.before.filter((d) => d > 0).length,
+        afterUp: g.after.filter((d) => d > 0).length,
+        before: median(g.before),
+        after: median(g.after),
+      }))
     : [];
   const vals = keys.map((k) => n.get(k)!);
   const prev = keys.length > 1 ? keys[keys.length - 2] : null;
@@ -186,7 +215,7 @@ const net1 = (v: number) => `${v > 0 ? '+' : ''}${signed(v, 1)}`;
 /** A median change in points, said as a rise or fall (never "+0.00"). */
 export const moveWords = (v: number) => {
   const r = rounded(v, 2);
-  return r === 0 ? 'no change' : `${r > 0 ? 'up' : 'down'} ${Math.abs(r).toFixed(2)}`;
+  return r === 0 ? 'no change' : `${r > 0 ? 'up' : 'down'} ${Math.abs(r).toFixed(2)} points`;
 };
 
 export function cardLendingWords(x: CardLending, cardLoaded: boolean): string {
@@ -203,14 +232,15 @@ export function cardLendingWords(x: CardLending, cardLoaded: boolean): string {
   const from = x.since.slice(0, 4);
   if (x.surveys > 1) t += x.tighter === 0 ? ` No survey since ${from} was tighter.` : ` ${sharePct(x.tighter, x.surveys)}% of surveys since ${from} were tighter.`;
   if (!cardLoaded) return `${t} The record against late card payments needs the card delinquency rate (FRED DRCCLACBS), which couldn’t be loaded right now.`;
+  if (!x.record.length) return `${t} There is no record against late card payments: the card delinquency rate FRED sent doesn’t reach back to any survey.`;
   const tight = x.record.find((r) => r.read === 'tightening');
-  if (tight && tight.before != null && tight.after != null) {
-    const before = rounded(tight.before, 2);
-    const after = rounded(tight.after, 2);
-    t +=
-      before > 0 && after <= 0
-        ? ` When banks tightened, the share of card balances paid late had usually already risen (median ${moveWords(before)} points over the year before) and then ${after < 0 ? 'eased' : 'held'} (${moveWords(after)} over the year after): tightening has followed late payments more than it has warned of them.`
-        : ` Around surveys with broad tightening, the share of card balances paid late moved a median ${moveWords(before)} points over the year before and ${moveWords(after)} over the year after.`;
+  if (tight && tight.spells) {
+    t += ` Banks began a spell of broad tightening ${tight.spells === 1 ? 'once' : `${tight.spells} times`} since ${x.recordSince!.slice(0, 4)}.`;
+    if (tight.beforeN && tight.before != null) t += ` Late card payments had risen over the year before ${tight.beforeUp} of ${tight.beforeN} (median ${moveWords(tight.before)})`;
+    if (tight.afterN && tight.after != null) t += `${tight.beforeN ? ' and' : ' Late card payments'} rose over the year after ${tight.afterUp} of ${tight.afterN} (median ${moveWords(tight.after)})`;
+    if (tight.beforeN || tight.afterN) t += '.';
+    const mixed = tight.afterUp > 0 && tight.afterUp < tight.afterN;
+    t += mixed ? ' Too few spells, and they point both ways, to read the survey as a warning: it is a record, not a signal.' : ` With ${tight.spells === 1 ? 'one spell' : `${tight.spells} spells`} it is a record, not a warning signal.`;
   }
   return t;
 }
