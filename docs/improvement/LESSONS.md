@@ -308,3 +308,10 @@ whenever the owner repeats or adds one.
   (+0.43 before, -0.02 after), but back-to-back surveys share almost the same year of readings; counted once per spell
   and measured from the quarter the survey asks about, 10 spells point both ways (rose before 7, after 6), so the page
   calls it a record, not a warning. Count overlapping windows once before writing a conclusion.
+- 2026-12-14 · #111 (debt payments against income, banks' card lending) · approved (merged by the owner on 2026-12-14).
+- 2026-12-14 · Bank lending week by week (Macro → Growth this quarter: +7.8% on a year to 2026-12-02, 4.1% after the CPI)
+  and commercial property loans behind (Bonds → Credit and reserves: 1.48% in Q3 2026, down 0.09) · proposed (PRNUM) ·
+  backlog A50-A51. Lesson: the record answered the obvious question the other way round: in the week before each of the
+  6 recessions since 1980 began, loan growth was at or above its median (median 9.2% against 7.1%), and it was lower a
+  year later in all 6, so lending is shown as slowing after recessions begin, not as a warning; the conclusion is only
+  printed when every case and the medians agree.

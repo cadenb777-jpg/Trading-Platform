@@ -1,11 +1,13 @@
 /**
  * Bonds → Bond market: "Credit and reserves" (helper 67, `bonds.system`): bank reserves vs GDP, the commercial paper
- * spread over T-bills and banks' lending standards. Readings: systemDesk.ts.
+ * spread over T-bills and banks' lending standards, plus commercial property loans behind (its own FRED request,
+ * bankCreditView.creBody). Readings: systemDesk.ts.
  */
 import { engineRequest, systemReady } from '../data/schwab';
 import { h } from '../ui/dom';
 import { infoTip } from '../ui/glossary';
 import { openFredWindow } from '../ui/fredWindow';
+import { creBody } from '../macro/bankCreditView';
 import { errorBox } from './shared';
 import { fact, themedSpark } from './moneyDeskView';
 import { day, whenReady } from './ratesDeskView';
@@ -78,9 +80,12 @@ export function systemPanel(): HTMLElement {
                 )
               : note('Lending'),
           ),
+          // its own FRED request, so it shows even when the survey is missing and never delays the rest
+          block('Property loans behind', 'creLoans', creBody()),
         );
       },
-      (err: Error) => body.replaceChildren(errorBox(err, go)),
+      // the property block has its own FRED request, so it still shows when bonds.system fails
+      (err: Error) => body.replaceChildren(errorBox(err, go), block('Property loans behind', 'creLoans', creBody())),
     );
   };
   whenReady(body, el, go, systemReady);
