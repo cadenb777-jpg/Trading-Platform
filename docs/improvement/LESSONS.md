@@ -299,3 +299,12 @@ whenever the owner repeats or adds one.
   had risen 0.38, 0.65 and 0.07 points over the year · proposed (#104) · backlog A46-A47. Lessons: three recessions are too few to
   fit a warning line, so the record is shown as it is; CBO projects its natural rate a decade ahead, so each month is set
   against its own quarter, and the estimate's own uncertainty is said in words.
+- 2026-12-14 · #103 (the 10-year yield's parts, households against markets) and #104 (unemployment against its natural
+  rate, households behind on their cards) · approved (merged by the owner on 2026-12-14).
+- 2026-12-14 · Macro → Growth this quarter: debt payments against income (11.11% of income after tax in Q2 2026, 5.83%
+  mortgages + 5.28% consumer debt, 4.74 points below the 15.85% peak of Q4 2007) and banks' card lending (a net 4.0% of
+  banks tightened in the October 2026 survey, about steady) · proposed (#111) · backlog A48-A49. Lesson (from the
+  review): counted per survey, 45 tightening surveys since 1996 made it look as if tightening followed late payments
+  (+0.43 before, -0.02 after), but back-to-back surveys share almost the same year of readings; counted once per spell
+  and measured from the quarter the survey asks about, 10 spells point both ways (rose before 7, after 6), so the page
+  calls it a record, not a warning. Count overlapping windows once before writing a conclusion.

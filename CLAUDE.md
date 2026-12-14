@@ -810,6 +810,14 @@ The owner is a beginner. Explain changes in plain language, keep steps small, an
   quarter (CBO, projected ahead), 1 decimal as printed, share of months tighter since 1949, year-earlier gap by date
   (Oct 2025 missing, named); DRCCLACBS (+ DRCLACBS) with year change, place since 1991, and the card rate's change over
   the year before each NBER recession since (only the quarter just before; no fitted warning line).
+- Macro → Growth this quarter adds "Debt payments against income" and "Banks' card lending" after the cards block (no
+  helper change; src/macro/householdCredit.ts pure + householdCreditView.ts, table class lend-table): TDSP with its
+  MDSP/CDSP split only when the parts add up exactly as printed (2 decimals; loaded but missing this quarter = said),
+  year change by date, peak (and the recession that began within 6 months of it, USREC); DRTSCLCC net % tightening with
+  the same +-10 words as business lending (LENDING_STEP), and a record of the card delinquency rate (DRCCLACBS) over the
+  year before / after the quarter each survey asked about (surveyedQuarter = survey month - 3), one entry per spell of
+  same-reading consecutive surveys (back-to-back surveys share a year of readings): 10 tightening spells since 1996,
+  rose before 7, after 6, so the words call it a record, not a warning.
 - Research → Financials → As reported (default; Standard = the old same-lines-for-everyone view): helper/engine/
   asreported.py reads the filing's own layout (presentation linkbase _pre.xml, schema role titles, every label role,
   instance) and returns each statement and "(Details)" note as rows (heading/line/total/member, depth, values per

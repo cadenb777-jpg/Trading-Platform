@@ -11403,6 +11403,13 @@ tr.tick-down > td.num, .stat-card.tick-down .stat-value { animation: tick-down 1
 .yp-legend b { color: var(--text-strong); font-weight: 600; }
 .yp-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
 .yp-key.line { width: 3px; height: 12px; border-radius: 0; }
+/* Macro → Banks' card lending: the record around past surveys */
+.lend-table { margin: var(--sp-2) 0; max-width: 34rem; }
+.lend-table caption { caption-side: top; text-align: left; padding-bottom: 4px; white-space: normal; }
+.lend-table th, .lend-table td { padding: 5px 8px; }
+.lend-table th { white-space: normal; }
+@media (max-width: 600px) { .lend-table th, .lend-table td { padding: 5px 4px; } .lend-table td:first-child { white-space: normal; } }
+.lend-table tr.lend-now td:first-child { box-shadow: inset 2px 0 0 var(--label); }
 /* Macro → Recession check (Sahm rule) */
 .sahm-panel .viz-range { max-width: 34rem; }
 /* a neutral track: low is the good end here, so no red-to-green gradient */
