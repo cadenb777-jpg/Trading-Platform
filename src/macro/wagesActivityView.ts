@@ -6,21 +6,16 @@
  */
 import { asOfStamp } from '../ui/dataHealth';
 import { h } from '../ui/dom';
-import { infoTip } from '../ui/glossary';
 import { rangeTrack } from '../ui/viz';
 import { signed } from './conditions';
-import { failed, link, older, raw } from './fred';
+import { failed, link, older, raw, subBlock } from './fred';
 import { HISTORY_SINCE, month } from './sahm';
 import { activity, activityWords, wages, wageWords } from './wagesActivity';
-
-function block(title: string, term: string, body: HTMLElement, stamp: HTMLElement): HTMLElement {
-  return h('div', { class: 'wa-block' }, h('h4', { class: 'exp-sub' }, title, infoTip(term), h('span', { class: 'spacer' }), stamp), body);
-}
 
 export function wageBlock(): HTMLElement {
   const body = h('div', {}, h('p', { class: 'muted small' }, 'Loading the Atlanta Fed’s wage growth tracker…'));
   const stamp = asOfStamp('fred', { source: 'FRED' });
-  const el = block('Pay', 'wageTracker', body, stamp.el);
+  const el = subBlock('Pay', 'wageTracker', body, stamp.el);
   Promise.all([raw('FRBATLWGT3MMAUMHWGO', HISTORY_SINCE), raw('MEDCPIM159SFRBCLE', HISTORY_SINCE).catch(() => null)])
     .then(([w, cpi]) => {
       stamp.el.replaceWith(asOfStamp('fred', { reply: cpi ? older(w.reply, cpi.reply) : w.reply, source: 'FRED' }).el);
@@ -56,7 +51,7 @@ export function wageBlock(): HTMLElement {
 export function activityBlock(): HTMLElement {
   const body = h('div', {}, h('p', { class: 'muted small' }, 'Loading the Chicago Fed’s national activity index…'));
   const stamp = asOfStamp('fred', { source: 'FRED' });
-  const el = block('Activity across the economy', 'cfnai', body, stamp.el);
+  const el = subBlock('Activity across the economy', 'cfnai', body, stamp.el);
   Promise.all([raw('CFNAIMA3', HISTORY_SINCE), raw('CFNAI', HISTORY_SINCE).catch(() => null)])
     .then(([ma3, monthly]) => {
       stamp.el.replaceWith(asOfStamp('fred', { reply: monthly ? older(ma3.reply, monthly.reply) : ma3.reply, source: 'FRED' }).el);
