@@ -10,6 +10,7 @@ import { signed } from './conditions';
 import { failed, link, older, panel, raw } from './fred';
 import { HISTORY_SINCE } from './sahm';
 import { householdBlock, yieldBlock } from './inflationPartsView';
+import { slackBlock } from './slackCardsView';
 import { wageBlock } from './wagesActivityView';
 import { curveWords, expectations, expinfId, gapWords, HORIZONS, jobs, jobsWords, monthLabel, stateWords } from './expectations';
 
@@ -203,7 +204,7 @@ function jobsPanel(): HTMLElement {
     })
     .catch(() => body.replaceChildren(failed(() => section, 'The labour market indicators', jobsPanel)));
   // pay loads on its own: a failure there never hides the labour market reading
-  section.append(wageBlock());
+  section.append(wageBlock(), slackBlock());
   return section;
 }
 
