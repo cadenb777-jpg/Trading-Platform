@@ -3,7 +3,7 @@
  * spread over T-bills and banks' lending standards, plus property loans behind, small vs large banks' deposits and
  * discount window borrowing (each its own FRED request: fredBlocks). Readings: systemDesk.ts.
  */
-import { engineRequest, systemReady } from '../data/schwab';
+import { engineRequest, helper, systemReady } from '../data/schwab';
 import { h } from '../ui/dom';
 import { infoTip } from '../ui/glossary';
 import { openFredWindow } from '../ui/fredWindow';
@@ -88,16 +88,17 @@ export function systemPanel(): HTMLElement {
                 )
               : note('Lending'),
           ),
-          // its own FRED request, so it shows even when the survey is missing and never delays the rest
+          // the FRED-only blocks (property loans, deposits, discount window): each its own request, never delaying the rest
           ...fredBlocks(),
         );
       },
-      // the property block has its own FRED request, so it still shows when bonds.system fails
+      // the FRED-only blocks still show when bonds.system fails
       (err: Error) => body.replaceChildren(errorBox(err, go), ...fredBlocks()),
     );
   };
   whenReady(body, el, go, systemReady);
-  // the property block needs only FRED through macro.series, so an older helper still shows it under the update line
-  if (!systemReady()) body.append(...fredBlocks());
+  // the FRED-only blocks need just macro.series, so a connected older helper still shows them under the update line;
+  // with no helper at all they would only fail, so they wait for the panel's own start line
+  if (!systemReady() && helper.isConnected) body.append(...fredBlocks());
   return el;
 }

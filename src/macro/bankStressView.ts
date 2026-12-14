@@ -12,11 +12,20 @@ import { failed, link, older, raw } from './fred';
 import { HISTORY_SINCE } from './sahm';
 
 const oldest = (replies: unknown[]) => replies.slice(1).reduce<unknown>((a, b) => older(a, b), replies[0]);
+const fetched = <T>(v: T) => v;
+/** A FRED download failure gets Retry; anything else is a drawing error, logged and said plainly. */
+function drawFailed(err: Error & { fetch?: boolean }, what: string, section: () => HTMLElement, rebuild: () => HTMLElement): HTMLElement {
+  if (!err.fetch) console.error(`${what}:`, err);
+  return err.fetch
+    ? failed(section, what, rebuild)
+    : h('p', { class: 'muted small' }, `${what} couldn’t be drawn (an error in this page, logged for Send diagnostics).`);
+}
 const pts1 = (v: number) => `${rounded(v, 1) > 0 ? '+' : ''}${signed(v, 1)} pts`;
 
 export function depositBody(): HTMLElement {
   const body = h('div', { class: 'md-body' }, h('p', { class: 'muted small' }, 'Loading weekly bank deposits from FRED…'));
   Promise.all([raw('DPSSCBW027SBOG', HISTORY_SINCE), raw('DPSLCBW027SBOG', HISTORY_SINCE)])
+    .then(fetched, (err: Error) => Promise.reject(Object.assign(err, { fetch: true })))
     .then(([small, large]) => {
       const x = depositGap(small.data, large.data);
       if (!x) {
@@ -45,13 +54,15 @@ export function depositBody(): HTMLElement {
         ),
       );
     })
-    .catch(() => body.replaceChildren(failed(() => body, 'Weekly bank deposits', depositBody)));
+    // a download failure offers Retry; a drawing error is logged and said as such (Retry wouldn't fix it)
+    .catch((err: Error) => body.replaceChildren(drawFailed(err, 'Weekly bank deposits', () => body, depositBody)));
   return body;
 }
 
 export function windowBody(): HTMLElement {
   const body = h('div', { class: 'md-body' }, h('p', { class: 'muted small' }, 'Loading discount window borrowing from FRED…'));
   raw('WLCFLPCL', HISTORY_SINCE)
+    .then(fetched, (err: Error) => Promise.reject(Object.assign(err, { fetch: true })))
     .then((w) => {
       const x = discountWindow(w.data);
       if (!x) {
@@ -77,6 +88,6 @@ export function windowBody(): HTMLElement {
         ),
       );
     })
-    .catch(() => body.replaceChildren(failed(() => body, 'Discount window borrowing', windowBody)));
+    .catch((err: Error) => body.replaceChildren(drawFailed(err, 'Discount window borrowing', () => body, windowBody)));
   return body;
 }

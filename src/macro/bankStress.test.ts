@@ -33,19 +33,24 @@ describe('Deposits at small against large banks', () => {
   });
 });
 
-// FRED WLCFLPCL (primary credit, millions, Wednesday level); downloaded 2026-12-14
-const WINDOW = [p('2002-12-18', 0), p('2008-10-29', 110737), p('2023-03-15', 152853), p('2026-11-11', 9268), p('2026-12-09', 8859)];
+// FRED WLCFLPCL (primary credit, millions, Wednesday level); downloaded 2026-12-14, plus a quiet week in 2021
+const WINDOW = [p('2002-12-18', 0), p('2008-10-29', 110737), p('2021-06-02', 1000), p('2023-03-15', 152853), p('2026-11-11', 9268), p('2026-12-09', 8859)];
 
 describe('The discount window', () => {
-  it('reads the newest week, its 4-week change, its place and the biggest episodes', () => {
+  it('reads the newest week, its 4-week change, its place since 2002 and since March 2020, and past episodes', () => {
     const x = discountWindow(WINDOW)!;
-    expect(x).toMatchObject({ week: '2026-12-09', amount: 8859, fourWeeksAgo: 9268, weeks: 5, lower: 1, since: '2002-12-18' });
+    // lower than 8859: 0 and 1000 (2 of 6); since 2020-03-18: 1000 of 1000, 152853, 9268, 8859 (1 of 4)
+    expect(x).toMatchObject({ week: '2026-12-09', amount: 8859, fourWeeksAgo: 9268, weeks: 6, lower: 2, higher: 3, recentWeeks: 4, recentLower: 1, since: '2002-12-18' });
     expect(windowWords(x)).toBe(
-      'In the week to Dec 9, 2026 banks owed the Fed $8.9 billion borrowed through the discount window (primary credit), down $0.4 billion from 4 weeks earlier. Higher than in 20% of weeks since 2002. The biggest episodes peaked at $152.9 billion (Mar 15, 2023) and $110.7 billion (Oct 29, 2008).',
+      'In the week to Dec 9, 2026 banks owed the Fed $8.9 billion borrowed through the discount window (primary credit), down $0.4 billion from 4 weeks earlier. Higher than in 33% of weeks since 2002 and 25% since March 2020, when the Fed began urging banks to use it. The biggest past episodes peaked at $152.9 billion (Mar 15, 2023) and $110.7 billion (Oct 29, 2008).',
     );
   });
 
-  it('takes one peak per episode, two years apart, and says a new high as one', () => {
+  it('keeps both past episodes in a new crisis, takes one peak per episode, and says the extremes plainly', () => {
+    // a new record now: past episodes are still 2023 and 2008, never today's
+    const crisis = discountWindow([p('2008-10-29', 110737), p('2023-03-15', 152853), p('2026-11-11', 50000), p('2026-12-09', 200000)])!;
+    expect(crisis.peaks.map((q) => q.week)).toEqual(['2023-03-15', '2008-10-29']);
+    expect(windowWords(crisis)).toMatch(/up \$150\.0 billion from 4 weeks earlier\. The highest of 4 weeks since 2008\. The biggest past episodes peaked at \$152\.9 billion \(Mar 15, 2023\) and \$110\.7 billion \(Oct 29, 2008\)\.$/);
     const peaks = episodePeaks(
       [
         { week: '2023-03-15', amount: 100 },
@@ -57,8 +62,8 @@ describe('The discount window', () => {
     );
     // 2023-03-22 and 2021-06-02 are within two years of 2023-03-15: the same episode
     expect(peaks.map((q) => q.week)).toEqual(['2023-03-15', '2008-10-29']);
-    const top = discountWindow([p('2010-01-06', 5000), p('2020-01-01', 0), p('2026-12-09', 10000)])!;
-    expect(windowWords(top)).toMatch(/\(primary credit\)\. The highest of 3 weeks since 2010\. The biggest episodes peaked at \$5\.0 billion \(Jan 6, 2010\)\.$/);
+    expect(windowWords(discountWindow([p('2010-01-06', 5000), p('2020-01-01', 0), p('2026-12-09', 10000)])!)).toMatch(/\(primary credit\)\. The highest of 3 weeks since 2010\. The biggest past episode peaked at \$5\.0 billion \(Jan 6, 2010\)\.$/);
+    expect(windowWords(discountWindow([p('2010-01-06', 5000), p('2026-12-09', 0)])!)).toMatch(/\(primary credit\)\. No week since 2010 was lower\. The biggest past episode peaked at \$5\.0 billion \(Jan 6, 2010\)\.$/);
     expect(discountWindow([])).toBeNull();
   });
 });

@@ -126,15 +126,24 @@ export function depositWords(x: DepositGap): string {
   return t;
 }
 
+/** The Fed began urging banks to use the discount window (cutting its rate to the top of the target range) on
+ * 2020-03-15; weeks since then are ranked on their own too, since use before carried more stigma. */
+export const WINDOW_POLICY = '2020-03-18';
+
 export interface DiscountWindow {
   week: string;
   /** millions of dollars, as FRED prints them */
   amount: number;
   fourWeeksAgo: number | null;
+  /** every week loaded: how many were lower / higher than now (ties are neither), the first week */
   weeks: number;
   lower: number;
+  higher: number;
   since: string;
-  /** the highest week, and the highest week of each later-ranked episode at least two years from every earlier one */
+  /** the same over weeks from WINDOW_POLICY on (zero weeks when the history doesn't reach it) */
+  recentWeeks: number;
+  recentLower: number;
+  /** the highest week of each past episode (peaks at least two years apart, and two years from now) */
   peaks: { week: string; amount: number }[];
 }
 
@@ -154,15 +163,20 @@ export function discountWindow(primary: Point[]): DiscountWindow | null {
   if (!weeks.length) return null;
   const week = weeks[weeks.length - 1];
   const amount = m.get(week)!;
+  const recent = weeks.filter((w) => w >= WINDOW_POLICY);
   return {
     week,
     amount,
     fourWeeksAgo: readingBefore(m, week, 28)?.value ?? null,
     weeks: weeks.length,
     lower: weeks.filter((w) => m.get(w)! < amount).length,
+    higher: weeks.filter((w) => m.get(w)! > amount).length,
     since: weeks[0],
+    recentWeeks: weeks[0] <= WINDOW_POLICY ? recent.length : 0,
+    recentLower: recent.filter((w) => m.get(w)! < amount).length,
+    // past episodes only: weeks within two years of now belong to today's episode
     peaks: episodePeaks(
-      weeks.map((w) => ({ week: w, amount: m.get(w)! })),
+      weeks.filter((w) => time(week) - time(w) >= 730 * DAY).map((w) => ({ week: w, amount: m.get(w)! })),
       2,
     ),
   };
@@ -177,8 +191,15 @@ export function windowWords(x: DiscountWindow): string {
     t += d === 0 ? ', about the same as 4 weeks earlier.' : `, ${d > 0 ? 'up' : 'down'} $${Math.abs(d).toFixed(1)} billion from 4 weeks earlier.`;
   } else t += '.';
   const from = x.since.slice(0, 4);
-  if (x.weeks > 1) t += x.lower === x.weeks - 1 && x.weeks > 1 ? ` The highest of ${x.weeks} weeks since ${from}.` : ` Higher than in ${sharePct(x.lower, x.weeks)}% of weeks since ${from}.`;
-  const peaks = x.peaks.filter((p) => p.week !== x.week);
-  if (peaks.length) t += ` The biggest episodes peaked at ${peaks.map((p) => `${billions(p.amount)} (${dayLabel(p.week)})`).join(' and ')}.`;
+  if (x.weeks > 1) {
+    if (x.higher === 0) t += ` The highest of ${x.weeks} weeks since ${from}.`;
+    else if (x.lower === 0) t += ` No week since ${from} was lower.`;
+    else {
+      t += ` Higher than in ${sharePct(x.lower, x.weeks)}% of weeks since ${from}`;
+      t += x.recentWeeks > 1 ? ` and ${sharePct(x.recentLower, x.recentWeeks)}% since March 2020, when the Fed began urging banks to use it.` : '.';
+    }
+  }
+  if (x.peaks.length === 1) t += ` The biggest past episode peaked at ${billions(x.peaks[0].amount)} (${dayLabel(x.peaks[0].week)}).`;
+  else if (x.peaks.length) t += ` The biggest past episodes peaked at ${x.peaks.map((p) => `${billions(p.amount)} (${dayLabel(p.week)})`).join(' and ')}.`;
   return t;
 }
