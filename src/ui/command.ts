@@ -275,6 +275,9 @@ export function buildResults(input: string, src: Sources, recents: RecentEntry[]
     const what = code === 'FO' ? 'family offices' : code === 'RIA' ? 'registered advisers' : 'prospects';
     return [{ label: 'Prospecting', items: [{ id: `pr:${code}:${pros[2].trim()}`, title: `Search ${what} for "${pros[2].trim()}"`, subtitle: 'Prospecting', hint: code, complete: input.trim(), score: 2000 }] }];
   }
+  // "FRED consumer price index", "FRED CPIAUCSL": the Economic data page's search for that text
+  const fredQ = /^FRED\s+(.+)$/i.exec(input.trim());
+  if (fredQ) return [{ label: 'Economic data', items: [{ id: `fred:${fredQ[1].trim()}`, title: `Search FRED for "${fredQ[1].trim()}"`, subtitle: 'Economic data', hint: 'FRED', complete: input.trim(), score: 2000 }] }];
   // "5": row 5 of the page in view (numbered monitor rows), above everything else
   if (/^\d{1,3}$/.test(q)) {
     const row = src.numbered?.find((r) => r.n === Number(q));
@@ -741,6 +744,7 @@ export async function runId(id: string) {
     d.openPage('prospect', 'preset', code === 'FO' ? 'fo' : code === 'RIA' ? 'ria' : 'all', arg.slice(cut + 1));
   }
   else if (kind === 'set') (await import('./settings')).openSettings(arg);
+  else if (kind === 'fred') d.openPage('fred', 'open', arg);
   else if (kind === 'act') runAction(arg);
   else if (kind === 'num') runNumbered(Number(arg));
 }
