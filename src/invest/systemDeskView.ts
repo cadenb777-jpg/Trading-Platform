@@ -1,11 +1,14 @@
 /**
  * Bonds → Bond market: "Credit and reserves" (helper 67, `bonds.system`): bank reserves vs GDP, the commercial paper
- * spread over T-bills and banks' lending standards. Readings: systemDesk.ts.
+ * spread over T-bills and banks' lending standards, plus property loans behind, small vs large banks' deposits and
+ * discount window borrowing (each its own FRED request: fredBlocks). Readings: systemDesk.ts.
  */
-import { engineRequest, systemReady } from '../data/schwab';
+import { engineRequest, helper, systemReady } from '../data/schwab';
 import { h } from '../ui/dom';
 import { infoTip } from '../ui/glossary';
 import { openFredWindow } from '../ui/fredWindow';
+import { creBody } from '../macro/bankCreditView';
+import { depositBody, windowBody } from '../macro/bankStressView';
 import { errorBox } from './shared';
 import { fact, themedSpark } from './moneyDeskView';
 import { day, whenReady } from './ratesDeskView';
@@ -19,6 +22,13 @@ const ordOr = (n: number | null | undefined) => (n == null ? '—' : ord(n));
 function block(title: string, term: string, body: Node) {
   return h('div', { class: 'md-block' }, h('div', { class: 'cf-caption' }, title, infoTip(term)), body);
 }
+
+/** The blocks that need only FRED through macro.series, each loading on its own (shown even when bonds.system fails). */
+const fredBlocks = () => [
+  block('Property loans behind', 'creLoans', creBody()),
+  block('Deposits: small against large banks', 'depositGap', depositBody()),
+  block('Borrowing at the discount window', 'discountWindow', windowBody()),
+];
 
 export function systemPanel(): HTMLElement {
   const body = h('div', { class: 'md-grid sd-grid' }, h('div', { class: 'skeleton', style: 'height:200px' }));
@@ -78,11 +88,17 @@ export function systemPanel(): HTMLElement {
                 )
               : note('Lending'),
           ),
+          // the FRED-only blocks (property loans, deposits, discount window): each its own request, never delaying the rest
+          ...fredBlocks(),
         );
       },
-      (err: Error) => body.replaceChildren(errorBox(err, go)),
+      // the FRED-only blocks still show when bonds.system fails
+      (err: Error) => body.replaceChildren(errorBox(err, go), ...fredBlocks()),
     );
   };
   whenReady(body, el, go, systemReady);
+  // the FRED-only blocks need just macro.series, so a connected older helper still shows them under the update line;
+  // with no helper at all they would only fail, so they wait for the panel's own start line
+  if (!systemReady() && helper.isConnected) body.append(...fredBlocks());
   return el;
 }
