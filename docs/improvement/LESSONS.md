@@ -324,7 +324,7 @@ whenever the owner repeats or adds one.
   worst 4 weeks are March 2023 (-4.1%), and the info tip says reclassifications can move single weeks.
 - 2026-12-21 · #112 (bank lending week by week, property loans behind) · approved (merged by the owner on 2026-12-21).
 - 2026-12-21 · Card losses written off (Macro → Growth this quarter) and savers' cash in money funds against bank
-  deposits (Bonds → Credit and reserves) · proposed (#PRNUM, draft, stacked on #113) · backlog A54-A55. Lesson: FRED's
+  deposits (Bonds → Credit and reserves) · proposed (#119, draft, stacked on #113) · backlog A54-A55. Lesson: FRED's
   download address refused this machine all afternoon ("Access Denied" for every series after a few downloads), so the
   maths was tested on the figures checked live on 2026-12-14 and on hand-worked values, and the full-history check waits
   for FRED. Fast retries made the block last longer: retry once every few minutes, and check another free source
