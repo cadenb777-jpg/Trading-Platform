@@ -825,6 +825,15 @@ The owner is a beginner. Explain changes in plain language, keep steps small, an
   year before / after the quarter each survey asked about (surveyedQuarter = survey month - 3), one entry per spell of
   same-reading consecutive surveys (back-to-back surveys share a year of readings): 10 tightening spells since 1996,
   rose before 7, after 6, so the words call it a record, not a warning.
+- Macro → Growth this quarter adds "Bank lending, week by week" and Bonds → Credit and reserves adds "Property loans behind"
+  (no helper change; src/macro/bankCredit.ts pure + bankCreditView.ts): TOTLL 52-week growth and 13-week pace against
+  the reading 364 / 91 days earlier (readingBefore: nearest within 3 days), real = 52-week growth - CPI 12-month change of
+  the newest CPI month at or before the week (both as printed; a missing year-earlier CPI month is named), place since
+  1974, and the 52-week growth in the week before each NBER recession began and a year later (the "slowed
+  once they began" line only when every case was lower a year later, ", not before" only when every week before was at
+  or above the median week); DRCRELEXFACBS (30+ days late or non-accrual) with year change and place since 1991, plus
+  COMREPUSQ159N (BIS prices, change over a year). creBody loads on its own, also beside a failed bonds.system or
+  under the update line of a pre-67 helper.
 - Research → Financials → As reported (default; Standard = the old same-lines-for-everyone view): helper/engine/
   asreported.py reads the filing's own layout (presentation linkbase _pre.xml, schema role titles, every label role,
   instance) and returns each statement and "(Details)" note as rows (heading/line/total/member, depth, values per
