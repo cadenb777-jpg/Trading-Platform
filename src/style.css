@@ -15002,3 +15002,32 @@ html.touch-input body {
 @media (min-width: 1500px) { .hp-blocks { grid-template-columns: repeat(auto-fill, minmax(480px, 1fr)); } }
 @media (max-width: 520px) { .hp-blocks { grid-template-columns: minmax(0, 1fr); } .hp-blocks { overflow-x: auto; } }
 .hp-controls { min-width: 0; }
+
+/* Markets → Economic data (FRED explorer, src/pages/fredPage.ts) */
+.fe-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.fe-search { flex: 1 1 320px; min-width: 0; }
+.fe-status { margin: var(--sp-2) 0 0; }
+.fe-topics, .fe-subcats { flex-wrap: wrap; gap: var(--sp-1); margin-top: var(--sp-2); }
+.fe-crumbs { margin-top: var(--sp-2); font-size: var(--fs-sm); }
+.fe-results { margin-top: var(--sp-2); max-width: 100%; overflow-x: auto; }
+.fe-table td { vertical-align: middle; }
+.fe-title { text-align: left; white-space: normal; }
+.fe-chart-panel .panel-head { flex-wrap: wrap; gap: var(--sp-2); }
+.fe-lines { flex-wrap: wrap; gap: var(--sp-1); }
+.fe-line { display: inline-flex; align-items: center; gap: 6px; padding-right: 2px; }
+.fe-swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.fe-x { min-width: 24px; min-height: 24px; }
+.fe-controls { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin: var(--sp-2) 0; }
+.fe-controls select { max-width: 100%; }
+.fe-ranges { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.fe-range { min-width: 40px; min-height: 28px; padding: 2px 8px; background: transparent; color: var(--text-muted); border: 0; border-right: 1px solid var(--line); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.fe-range:last-child { border-right: 0; }
+.fe-range[aria-pressed='true'] { background: var(--accent-soft); color: var(--text); }
+.fe-check { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); min-height: 28px; }
+.fe-chart { height: 420px; position: relative; }
+.fe-note { margin: var(--sp-2) 0; }
+.fe-name { margin: var(--sp-3) 0 var(--sp-2); color: var(--label); font-size: var(--fs-sm); font-weight: 600; }
+.fe-kv { margin-top: var(--sp-3); }
+.fe-notes { margin: var(--sp-2) 0; }
+.fe-notes p { white-space: pre-line; max-width: 80ch; }
+@media (max-width: 640px) { .fe-chart { height: 300px; } .fe-table .fe-wide { display: none; } }

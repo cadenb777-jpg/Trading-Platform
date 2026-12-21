@@ -535,6 +535,13 @@ The owner is a beginner. Explain changes in plain language, keep steps small, an
   Fund pages: YCharts fund report (src/data/ycharts.ts fundReport: returns, risk, income/costs, size/flows, portfolio) and
   "When you can sell" (engine/liquidity.py funds.liquidity: N-23C3A/B/C and SC TO-I notices, latest deadline/pricing/
   percent parsed, next notice only estimated). Fund tickers resolve via the SEC's company_tickers_mf.json.
+  Economic data (helper 106, FRED_EXPLORER_HELPER_VERSION; src/pages/fredPage.ts #fred[/IDS], code FRED, command "FRED
+  <words>"): any FRED series. engine/fredexplorer.py fred.search (popularity order) / fred.category (path, children,
+  series) / fred.info (notes, release, next release date) need the owner's free FRED key (api.stlouisfed.org only);
+  without one the page searches src/macro/fredExplore.ts POPULAR and still charts any id via macro.series raw since
+  1850. fredExplore.ts (pure, tested): FRED's units (chg/ch1/pch/pc1/pca/log; a year ago = the reading nearest the same
+  day a year earlier within 6 days, never counted points), coarser frequency (avg/last/sum; weeks end Friday), ranges,
+  index to 100, USREC recession spans, CSV. Up to 6 series; a % figure's change is in points.
   Downloaded data is cached in ~/.trading-platform/cache.db (`ctx.cached(..., persist=True, stale_ok=True)`).
   Data hub (v44, helper/engine/datahub.py; audit in docs/research/data-aggregation-audit.md): every outside call goes
   through `datahub.get(ctx.http, '<source>', url, params=...)` or `datahub.call('<source>', fn, key=...)`, never a bare
