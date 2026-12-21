@@ -62,12 +62,13 @@ async def _load(ctx):
     if isinstance(total, int) and total > len(body.get('data') or []):
         # one page holds 10,000 days (about 40 years); say so rather than show a cut history
         raise EngineError('The Daily Treasury Statement sent more days than one page holds.')
+    if not rows:
+        # raised here, inside the load, so an empty reply never replaces the saved history
+        raise EngineError('The Daily Treasury Statement sent no withheld-tax days.')
     return [list(x) for x in rows]
 
 
 @handler('macro.withheld')
 async def withheld(ctx, msg):
     rows = await ctx.cached(('treasury', 'dts-withheld'), FRESH_SECONDS, lambda: _load(ctx), persist=True, stale_ok=True)
-    if not rows:
-        raise EngineError('The Daily Treasury Statement sent no withheld-tax days.')
     return {'rows': rows, 'source': SOURCE}

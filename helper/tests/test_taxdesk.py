@@ -73,6 +73,10 @@ class Handler(unittest.TestCase):
             body = {'data': [row('2026-12-17', '9525', '196985', '774783')], 'meta': {'total-count': 20000}}
             with self.assertRaises(t.EngineError):
                 asyncio.run(t.withheld(Ctx(), {}))
+            # an empty reply is an error inside the load, so it is never cached over the saved history
+            body = {'data': [], 'meta': {'total-count': 0}}
+            with self.assertRaises(t.EngineError):
+                asyncio.run(t._load(Ctx()))
         finally:
             t.datahub.get = real
 

@@ -5,8 +5,8 @@
  * The Daily Treasury Statement's "Taxes - Withheld Individual/FICA" deposits ($ millions per business day) are income
  * and payroll taxes taken from pay: a near real-time reading of total pay, out the next business day. Each window (the
  * last 20 and 60 business days) is set against the same number of business days ending on the same calendar date a
- * year earlier (paydays fall on dates such as the 1st and 15th, so the date lines them up; the newest statement on or
- * before that date, within a week). Fiscal year to date against last fiscal year to the same date (only when that
+ * year earlier (paydays fall on dates such as the 1st and 15th, so the date lines them up; the first statement on or
+ * after that date, within a week). Fiscal year to date against last fiscal year to the same date (only when that
  * date falls in the fiscal year before). The 60-day growth is placed among every day with one, and its typical day-to-
  * day move is said, because weekday and holiday effects make single days noisy. A desk convention, no paper cited;
  * tax-law changes and bonus months move it too, which the words say. A reading.
@@ -24,7 +24,7 @@ export interface WithheldRow {
 }
 
 export const WINDOWS = [20, 60] as const;
-/** The year-earlier statement must be within this many days before the same date (else that comparison is left out). */
+/** The year-earlier statement must be within this many days after the same date (else that comparison is left out). */
 export const MAX_GAP_DAYS = 7;
 
 const DAY = 86_400_000;
@@ -40,7 +40,9 @@ export function yearEarlier(d: string): string {
 /** US government fiscal year of a date (October starts the next year's). */
 export const fiscalYear = (d: string) => Number(d.slice(0, 4)) + (Number(d.slice(5, 7)) >= 10 ? 1 : 0);
 
-/** Index of the newest row on or before the same date a year earlier, within MAX_GAP_DAYS; null otherwise. */
+/** Index of the first row on or after the same date a year earlier, within MAX_GAP_DAYS; null otherwise. On or after,
+ * not before: when that date is a weekend or holiday, the statement before it would stop short of the payday deposits
+ * the newest window includes (a Monday is then set against the Monday a year earlier). */
 export function yearAgoIndex(dates: string[], i: number): number | null {
   const target = yearEarlier(dates[i]);
   let lo = 0;
@@ -48,10 +50,10 @@ export function yearAgoIndex(dates: string[], i: number): number | null {
   let j = -1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
-    if (dates[mid] <= target) (j = mid), (lo = mid + 1);
-    else hi = mid - 1;
+    if (dates[mid] >= target) (j = mid), (hi = mid - 1);
+    else lo = mid + 1;
   }
-  if (j < 0 || time(target) - time(dates[j]) > MAX_GAP_DAYS * DAY) return null;
+  if (j < 0 || time(dates[j]) - time(target) > MAX_GAP_DAYS * DAY) return null;
   return j;
 }
 
