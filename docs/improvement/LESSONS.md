@@ -329,3 +329,11 @@ whenever the owner repeats or adds one.
   maths was tested on the figures checked live on 2026-12-14 and on hand-worked values, and the full-history check waits
   for FRED. Fast retries made the block last longer: retry once every few minutes, and check another free source
   (Treasury, SEC) in the meantime.
+- 2026-12-21 · #113 (deposits at small against large banks, discount window) · approved (merged by the owner on 2026-12-21).
+- 2026-12-21 · Taxes withheld from pay, day by day (Macro → Jobs market, helper 107: +4.5% over the 60 business days to
+  2026-12-17 against a year earlier) and the flaky Alpaca save test fixed at its cause (40,000 rows were built on the
+  event loop before the disk write moved off it) · proposed (#PRNUM) · backlog B19. Lesson: comparing a day with "the
+  statement on or before the same date a year earlier" drops payday deposits when that date is a weekend; the first
+  statement on or after it lines weekdays up and cut the 60-day figure's typical day move from 1.9 to 1.1 points. A
+  year-to-date total must be matched by business-day count, not by date: on 6 October 4 days against 5 read as −20% on
+  flat pay. A flaky timing test is a measurement: find what holds the loop before loosening the bound.
