@@ -6,10 +6,10 @@
  * and payroll taxes taken from pay: a near real-time reading of total pay, out the next business day. Each window (the
  * last 20 and 60 business days) is set against the same number of business days ending on the same calendar date a
  * year earlier (paydays fall on dates such as the 1st and 15th, so the date lines them up; the first statement on or
- * after that date, within a week). Fiscal year to date against last fiscal year to the same date (only when that
- * date falls in the fiscal year before). The 60-day growth is placed among every day with one, and its typical day-to-
- * day move is said, because weekday and holiday effects make single days noisy. A desk convention, no paper cited;
- * tax-law changes and bonus months move it too, which the words say. A reading.
+ * after that date, within a week). Fiscal year to date against last fiscal year the same number of business days in
+ * (fiscalAgoIndex; only when both years are covered from their first week). The 60-day growth is placed among every
+ * day with one, and its typical day-to-day move is said, because weekday and holiday effects make single days noisy.
+ * A desk convention, no paper cited; tax-law changes and bonus months move it too, which the words say. A reading.
  */
 import { dayLabel } from './bankStress';
 import { rounded } from './conditions';
@@ -57,6 +57,27 @@ export function yearAgoIndex(dates: string[], i: number): number | null {
   return j;
 }
 
+/** The first week of a fiscal year: its first statement must fall in it, or the year isn't fully covered. */
+const fiscalStart = (fy: number) => `${fy - 1}-10-07`;
+
+/**
+ * Index of the statement as many business days into the fiscal year before as the newest is into its own (the 4th
+ * business day of fiscal 2026 against the 4th of fiscal 2025), so both totals cover the same number of days. Null when
+ * either fiscal year isn't covered from its first week.
+ */
+export function fiscalAgoIndex(dates: string[], i: number): number | null {
+  const fy = fiscalYear(dates[i]);
+  let cur = i;
+  while (cur > 0 && fiscalYear(dates[cur - 1]) === fy) cur--;
+  if (dates[cur] > fiscalStart(fy)) return null;
+  let prev = cur - 1;
+  if (prev < 0 || fiscalYear(dates[prev]) !== fy - 1) return null;
+  while (prev > 0 && fiscalYear(dates[prev - 1]) === fy - 1) prev--;
+  if (dates[prev] > fiscalStart(fy - 1)) return null;
+  const j = prev + (i - cur);
+  return j < cur ? j : null;
+}
+
 export interface Window {
   days: number;
   /** $ millions over the window now and over the same number of days a year earlier */
@@ -71,6 +92,7 @@ export interface Withheld {
   agoDate: string | null;
   windows: Window[];
   fytd: number;
+  /** last fiscal year's total the same number of business days in (null when either year isn't fully covered) */
   fytdAgo: number | null;
   fytdGrowth: number | null;
   /** 60-day growth on every day with one: how many were lower / higher than now (ties are neither), first day, range */
@@ -113,7 +135,8 @@ export function withheld(input: WithheldRow[]): Withheld | null {
   const printed = history.map((h) => rounded(h.growth, 1));
   const p = now == null ? null : rounded(now, 1);
   const moves = history.slice(1).map((h, k) => Math.abs(h.growth - history[k].growth)).sort((a, b) => a - b);
-  const fytdAgo = j != null && fiscalYear(dates[j]) === fiscalYear(dates[i]) - 1 ? rows[j].fytd : null;
+  const f = fiscalAgoIndex(dates, i);
+  const fytdAgo = f == null ? null : rows[f].fytd;
   return {
     date: dates[i],
     agoDate: j == null ? null : dates[j],
@@ -145,7 +168,7 @@ export function withheldWords(x: Withheld): string {
     t = `The newest statement is for ${dayLabel(x.date)}; there is no statement within a week of the same date a year earlier to compare with.`;
   }
   if (short) t += ` Over the last ${short.days} business days: ${pct1(short.growth)}.`;
-  if (x.fytdGrowth != null) t += ` Fiscal year to date: ${billions(x.fytd)}, ${pct1(x.fytdGrowth)}.`;
+  if (x.fytdGrowth != null) t += ` Fiscal year to date: ${billions(x.fytd)}, ${pct1(x.fytdGrowth)} on the same number of business days a year earlier.`;
   if (long && x.days > 1 && x.since) {
     const from = `${new Date(`${x.since}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' })} ${x.since.slice(0, 4)}`;
     // ties are neither higher nor lower, so the extremes are said as "no day was higher / lower"
