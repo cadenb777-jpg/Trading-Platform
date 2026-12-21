@@ -35,6 +35,8 @@ const byDay = (xs: Point[]) => new Map(xs.filter((p) => Number.isFinite(p.value)
 
 /** Lags tried, in quarters (write-offs following late payments). */
 export const MAX_LAG = 4;
+/** A neighbouring lag this close in correlation is said alongside the best: the data can't tell them apart. */
+export const NEAR_R = 0.01;
 
 export interface CardLosses {
   quarter: string;
@@ -51,6 +53,8 @@ export interface CardLosses {
   late: number | null;
   /** the lag whose yearly changes match best, with the correlation and the quarters it rests on */
   lag: { quarters: number; r: number; pairs: number; from: string } | null;
+  /** the neighbouring lag when its correlation is within NEAR_R of the best (then the words give both), else null */
+  nearLag: { quarters: number; r: number } | null;
   /** the delinquency rate's change over the year to the quarter `lag.quarters` before the newest (null at lag 0) */
   lateChange: { quarter: string; change: number } | null;
 }
@@ -77,6 +81,7 @@ export function cardLosses(chargeOffs: Point[], delinquency: Point[]): CardLosse
   const dc = yearly(c);
   const dd = yearly(d);
   let lag: CardLosses['lag'] = null;
+  const rs = new Map<number, number>();
   for (let L = 0; L <= MAX_LAG; L++) {
     const a: number[] = [];
     const b: number[] = [];
@@ -89,8 +94,16 @@ export function cardLosses(chargeOffs: Point[], delinquency: Point[]): CardLosse
       from ??= k;
     }
     const r = pearson(a, b);
+    if (r != null) rs.set(L, r);
     // ties keep the shorter lag
     if (r != null && from && (!lag || r > lag.r)) lag = { quarters: L, r, pairs: a.length, from: `${from}-01` };
+  }
+  let nearLag: CardLosses['nearLag'] = null;
+  if (lag) {
+    for (const L of [lag.quarters - 1, lag.quarters + 1]) {
+      const r = rs.get(L);
+      if (r != null && lag.r - r <= NEAR_R && (!nearLag || r > nearLag.r)) nearLag = { quarters: L, r };
+    }
   }
   const lq = lag && lag.quarters > 0 ? shiftMonths(q, -3 * lag.quarters) : null;
   const lc = lq ? dd.get(lq) : undefined;
@@ -105,6 +118,7 @@ export function cardLosses(chargeOffs: Point[], delinquency: Point[]): CardLosse
     peak: { quarter: `${peak.quarter}-01`, rate: peak.rate },
     late: d.get(q) ?? null,
     lag,
+    nearLag,
     lateChange: lq && lc != null ? { quarter: `${lq}-01`, change: lc } : null,
   };
 }
@@ -131,7 +145,12 @@ export function cardLossesWords(x: CardLosses, lateLoaded: boolean): string {
   if (x.late != null) t += ` ${x.late.toFixed(2)}% of card balances were 30 days or more late the same quarter.`;
   if (x.lag) {
     const r = x.lag.r.toFixed(2);
-    t += x.lag.quarters === 0
+    if (x.nearLag) {
+      // two neighbouring lags the data can't tell apart: both are said, shorter first
+      const [a, b] = [x.lag, x.nearLag].sort((p, q2) => p.quarters - q2.quarters);
+      const span = a.quarters === 0 ? 'over the same year or a quarter earlier' : `${a.quarters} to ${b.quarters} quarters earlier`;
+      t += ` Since ${x.lag.from.slice(0, 4)}, the yearly change in write-offs has followed the change in late payments ${span} about equally closely (correlations ${a.r.toFixed(2)} and ${b.r.toFixed(2)} over about ${x.lag.pairs} quarters).`;
+    } else t += x.lag.quarters === 0
       ? ` Since ${x.lag.from.slice(0, 4)}, the yearly change in write-offs has moved most closely with the change in late payments over the same year (correlation ${r} over ${x.lag.pairs} quarters).`
       : ` Since ${x.lag.from.slice(0, 4)}, the yearly change in write-offs has followed the change in late payments ${quartersWord(x.lag.quarters)} earlier most closely (correlation ${r} over ${x.lag.pairs} quarters).`;
     if (x.lateChange) t += ` Late payments were ${move(x.lateChange.change, 'points')} over the year to ${quarterLabel(x.lateChange.quarter)}.`;
