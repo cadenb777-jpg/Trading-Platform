@@ -453,9 +453,11 @@ class Bounds(AlpacaBase):
             blocked = time.perf_counter() - started  # how long the loop was held before the disk write moved off it
             await task
             return blocked
-        # json.dumps runs in C without releasing the GIL, so the worker thread can still pause the loop briefly
-        # (~70-90 ms for 10 years of hours, saved at most every few minutes). The bound guards against regressions.
-        self.assertLess(asyncio.run(run()), 0.2)
+        # The rows are built and written on the worker thread, so the loop is held for a few ms (measured 2026-12-21);
+        # before, building 40,000 rows on the loop held it ~60 ms and a busy machine pushed it past 0.2 s. json.dumps
+        # in the thread still takes the GIL at times, so the bound leaves ~8x room for a loaded machine while still
+        # catching rows built on the loop again (~60 ms).
+        self.assertLess(asyncio.run(run()), 0.05)
 
 
 class SplitAfterSaving(AlpacaBase):

@@ -322,3 +322,20 @@ whenever the owner repeats or adds one.
   series starts years before the large one, and its first weeks of the split (April 1985, -11.5% in 4 weeks) read as the
   worst run on record; records are now taken only over weeks where both series and their earlier readings exist, so the
   worst 4 weeks are March 2023 (-4.1%), and the info tip says reclassifications can move single weeks.
+- 2026-12-21 · #112 (bank lending week by week, property loans behind) · approved (merged by the owner on 2026-12-21).
+- 2026-12-21 · Card losses written off (Macro → Growth this quarter) and savers' cash in money funds against bank
+  deposits (Bonds → Credit and reserves) · proposed (#119, draft, stacked on #113) · backlog A54-A55. Lesson: FRED's
+  download address refused this machine all afternoon ("Access Denied" for every series after a few downloads), so the
+  maths was tested on the figures checked live on 2026-12-14 and on hand-worked values, and the full-history check waits
+  for FRED. Fast retries made the block last longer: retry once every few minutes, and check another free source
+  (Treasury, SEC) in the meantime. FRED answered again at 21:50 and the full-history check found the best lag a
+  near tie (1 quarter 0.851, 2 quarters 0.855): the words now name both lags when they are within 0.01, rather than
+  claiming one, and the real history is kept as a test fixture so the claim is checked on the real data.
+- 2026-12-21 · #113 (deposits at small against large banks, discount window) · approved (merged by the owner on 2026-12-21).
+- 2026-12-21 · Taxes withheld from pay, day by day (Macro → Jobs market, helper 107: +4.5% over the 60 business days to
+  2026-12-17 against a year earlier) and the flaky Alpaca save test fixed at its cause (40,000 rows were built on the
+  event loop before the disk write moved off it) · proposed (#120) · backlog B19. Lesson: comparing a day with "the
+  statement on or before the same date a year earlier" drops payday deposits when that date is a weekend; the first
+  statement on or after it lines weekdays up and cut the 60-day figure's typical day move from 1.9 to 1.1 points. A
+  year-to-date total must be matched by business-day count, not by date: on 6 October 4 days against 5 read as −20% on
+  flat pay. A flaky timing test is a measurement: find what holds the loop before loosening the bound.
