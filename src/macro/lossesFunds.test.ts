@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CORCCACBS, DRCCLACBS } from './cardLossesFixture';
 import { cardLosses, cardLossesWords, fundsVsDeposits, fundsWords, type Point } from './lossesFunds';
 
 const p = (time: string, value: number): Point => ({ time, value });
@@ -35,11 +36,27 @@ describe('Card losses written off', () => {
     // two quarters earlier: 6 pairs, correlation exactly 1
     expect(x.lag).toMatchObject({ quarters: 2, pairs: 6, from: '2001-07-01' });
     expect(x.lag!.r).toBeCloseTo(1, 12);
+    expect(x.nearLag).toBeNull();
     // newest quarter Q4 2002; two quarters earlier is Q2 2002 (3.3), a year before that Q2 2001 (3.6): -0.30
     expect(x.lateChange!.quarter).toBe('2002-04-01');
     expect(x.lateChange!.change).toBeCloseTo(-0.3, 12);
     expect(cardLossesWords(x, true)).toMatch(
       /Since 2001, the yearly change in write-offs has followed the change in late payments 2 quarters earlier most closely \(correlation 1\.00 over 6 quarters\)\. Late payments were down 0\.30 points over the year to Q2 2002\. A record, not a forecast\.$/,
+    );
+  });
+});
+
+describe('Card losses on FRED’s full history (2026-12-21)', () => {
+  it('finds write-offs following late payments by 1 to 2 quarters, the two lags too close to tell apart', () => {
+    const x = cardLosses(CORCCACBS.map(([d, v]) => p(d, v)), DRCCLACBS.map(([d, v]) => p(d, v)))!;
+    // checked separately in Python (statistics.correlation) on the same files: lag 0 0.723, 1 0.851, 2 0.855,
+    // 3 0.768, 4 0.620; 2 is best by 0.004, within NEAR_R of 1
+    expect(x.lag).toMatchObject({ quarters: 2, pairs: 137, from: '1992-07-01' });
+    expect(x.lag!.r).toBeCloseTo(0.855, 3);
+    expect(x.nearLag!.quarters).toBe(1);
+    expect(x.nearLag!.r).toBeCloseTo(0.851, 3);
+    expect(cardLossesWords(x, true)).toBe(
+      'In Q3 2026 US banks wrote off credit card loans at an annual rate of 3.64% of balances, down 0.53 points from 4.17% a year earlier. Higher than in 38% of quarters since 1985; the peak was 10.54% in Q4 2009. 2.83% of card balances were 30 days or more late the same quarter. Since 1992, the yearly change in write-offs has followed the change in late payments 1 to 2 quarters earlier about equally closely (correlations 0.85 and 0.86 over about 137 quarters). Late payments were down 0.14 points over the year to Q1 2026. A record, not a forecast.',
     );
   });
 });

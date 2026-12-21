@@ -328,7 +328,9 @@ whenever the owner repeats or adds one.
   download address refused this machine all afternoon ("Access Denied" for every series after a few downloads), so the
   maths was tested on the figures checked live on 2026-12-14 and on hand-worked values, and the full-history check waits
   for FRED. Fast retries made the block last longer: retry once every few minutes, and check another free source
-  (Treasury, SEC) in the meantime.
+  (Treasury, SEC) in the meantime. FRED answered again at 21:50 and the full-history check found the best lag a
+  near tie (1 quarter 0.851, 2 quarters 0.855): the words now name both lags when they are within 0.01, rather than
+  claiming one, and the real history is kept as a test fixture so the claim is checked on the real data.
 - 2026-12-21 · #113 (deposits at small against large banks, discount window) · approved (merged by the owner on 2026-12-21).
 - 2026-12-21 · Taxes withheld from pay, day by day (Macro → Jobs market, helper 107: +4.5% over the 60 business days to
   2026-12-17 against a year earlier) and the flaky Alpaca save test fixed at its cause (40,000 rows were built on the

@@ -846,10 +846,13 @@ The owner is a beginner. Explain changes in plain language, keep steps small, an
   cash: money funds against deposits" after the deposits block (fredBlocks is now four; no helper change;
   src/macro/lossesFunds.ts pure + lossesFundsView.ts): CORCCACBS (% written off, annual rate) with year change, place,
   peak, DRCCLACBS of the same quarter and the lag (0..MAX_LAG 4 quarters) whose yearly changes correlate best with late
-  payments' (term/corr pearson; overlapping changes, so a description, "a record, not a forecast"), plus late payments'
+  payments' (term/corr pearson; overlapping changes, so a description, "a record, not a forecast"; a neighbouring lag
+  within NEAR_R 0.01 is named too, "1 to 2 quarters earlier about equally closely": the real history is 0.85/0.86;
+  tested on cardLossesFixture.ts, FRED as served 2026-12-21), plus late payments'
   change over the year to that earlier quarter; WRMFNS (Mondays) against DPSACBW027SBOG (Wednesdays: each fund week
   takes the deposit week within 3 days via readingBefore 0), 52-week growth of each, gap funds - deposits as printed,
-  its place, and funds as a share of deposits now and a year earlier.
+  its place, and funds as a share of deposits now and a year earlier. Range bars in .sd-grid are neutral (no
+  red/green: neither end is good or bad).
 - Macro → Jobs market adds "Taxes withheld from pay" after Pay (helper 107, WITHHELD_HELPER_VERSION/withheldReady;
   engine/taxdesk.py `macro.withheld` = Daily Treasury Statement table II "Taxes - Withheld Individual/FICA" deposits from
   Treasury Fiscal Data, one page of 10,000 days, cached 6 h, an empty reply raised inside the load; src/macro/withheld.ts
