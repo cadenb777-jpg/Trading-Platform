@@ -372,8 +372,13 @@ async def _store(ctx, key, frm, to, checked, saved_bars, built=0):
     `built` = when the oldest download still in the series was made (its split basis)."""
     now = time.time()
     ctx._cache[key] = (now, {'from': frm, 'to': to, 'checked': checked, 'built': built, 'bars': saved_bars})
-    disk_value = {'from': frm, 'to': to, 'checked': checked, 'built': built, 'bars': [_row(b) for b in saved_bars]}
-    await asyncio.to_thread(ctx.disk.put, repr(key), now, disk_value)
+    def put():
+        # building the rows (40,000 for ten years of hours) happens on the worker thread too: on the event loop it held
+        # the helper for ~60 ms. saved_bars is never changed in place after this (callers rebuild the list), so the
+        # thread reads a stable list.
+        rows = [_row(b) for b in saved_bars]
+        ctx.disk.put(repr(key), now, {'from': frm, 'to': to, 'checked': checked, 'built': built, 'bars': rows})
+    await asyncio.to_thread(put)
 
 
 def schwab_days(resolution, days):
