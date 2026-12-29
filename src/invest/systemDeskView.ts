@@ -1,7 +1,7 @@
 /**
  * Bonds → Bond market: "Credit and reserves" (helper 67, `bonds.system`): bank reserves vs GDP, the commercial paper
- * spread over T-bills and banks' lending standards, plus property loans behind, small vs large banks' deposits and
- * discount window borrowing (each its own FRED request: fredBlocks). Readings: systemDesk.ts.
+ * spread over T-bills and banks' lending standards, plus property loans behind, small vs large banks' deposits, money
+ * funds against deposits and discount window borrowing (each its own FRED request: fredBlocks). Readings: systemDesk.ts.
  */
 import { engineRequest, helper, systemReady } from '../data/schwab';
 import { h } from '../ui/dom';
@@ -9,6 +9,7 @@ import { infoTip } from '../ui/glossary';
 import { openFredWindow } from '../ui/fredWindow';
 import { creBody } from '../macro/bankCreditView';
 import { depositBody, windowBody } from '../macro/bankStressView';
+import { fundsBody } from '../macro/lossesFundsView';
 import { errorBox } from './shared';
 import { fact, themedSpark } from './moneyDeskView';
 import { day, whenReady } from './ratesDeskView';
@@ -27,6 +28,7 @@ function block(title: string, term: string, body: Node) {
 const fredBlocks = () => [
   block('Property loans behind', 'creLoans', creBody()),
   block('Deposits: small against large banks', 'depositGap', depositBody()),
+  block('Savers’ cash: money funds against deposits', 'moneyFunds', fundsBody()),
   block('Borrowing at the discount window', 'discountWindow', windowBody()),
 ];
 

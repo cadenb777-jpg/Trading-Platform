@@ -11379,6 +11379,8 @@ tr.tick-down > td.num, .stat-card.tick-down .stat-value { animation: tick-down 1
 .exp-sub-title { min-width: 0; }
 .wa-block { margin-top: var(--sp-3); padding-top: var(--sp-2); border-top: 1px solid var(--border); }
 .wa-block .viz-track-bar { background: color-mix(in srgb, var(--muted) 30%, transparent); }
+/* Bonds → Credit and reserves: range bars are readings, neither end good or bad (money funds against deposits) */
+.sd-grid .viz-track-bar { background: color-mix(in srgb, var(--muted) 30%, transparent); }
 /* Macro → Inflation expected: the 10-year yield's parts end to end (inflationPartsView.ts) */
 .yp-fig { margin: var(--sp-2) 0; }
 .yp-track { position: relative; height: 16px; margin: 10px 0 6px; background: color-mix(in srgb, var(--muted) 14%, transparent); border-radius: 2px; }

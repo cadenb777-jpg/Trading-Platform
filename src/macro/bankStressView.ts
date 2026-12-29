@@ -14,7 +14,7 @@ import { HISTORY_SINCE } from './sahm';
 const oldest = (replies: unknown[]) => replies.slice(1).reduce<unknown>((a, b) => older(a, b), replies[0]);
 const fetched = <T>(v: T) => v;
 /** A FRED download failure gets Retry; anything else is a drawing error, logged and said plainly. */
-function drawFailed(err: Error & { fetch?: boolean }, what: string, section: () => HTMLElement, rebuild: () => HTMLElement): HTMLElement {
+export function drawFailed(err: Error & { fetch?: boolean }, what: string, section: () => HTMLElement, rebuild: () => HTMLElement): HTMLElement {
   if (!err.fetch) console.error(`${what}:`, err);
   return err.fetch
     ? failed(section, what, rebuild)
