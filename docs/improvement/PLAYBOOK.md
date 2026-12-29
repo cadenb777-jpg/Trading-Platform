@@ -19,15 +19,17 @@ The rules every scheduled improvement session follows. The owner approves every 
 1. **Never trade.** Never place, preview, change or cancel an order; never call Webull, Schwab or any broker with the
    owner's keys; never run the helper against the owner's accounts. Code that places orders (`helper/engine/webull.py`,
    `src/trade/`) is only changed when the owner asked for it, and such a change is flagged in red in the report.
-2. **Never publish.** Work on a branch `improve/<date>-<topic>`, open a pull request, stop. Never merge, never push to
-   `main`. The owner approves (merges) or turns it down.
+2. **Pull requests, not pushes.** Work on a branch `improve/<date>-<topic>` from the latest `main`, open a pull
+   request, stop. Never push to `main` and never merge yourself: the owner's hourly "Merge waiting pull requests" task
+   merges every pull request whose checks all pass (owner, 2026-12-29). So the checks are the gate: a change ships
+   only with its tests, and a run that can't prove a change works doesn't open it.
 3. **Never weaken security.** Keys stay in `~/.trading-platform`; nothing secret in the repo, the browser or logs;
    the helper stays on 127.0.0.1 with its origin list; the CSP stays strict. Security fixes are welcome, loosening is not.
 4. **Never invent data.** A figure is shown only from a source, with its time; when sources disagree, say so.
 5. **Simplicity scales** (mantra 1). A change that adds clutter, settings or indicators without a measured gain is not
    proposed.
-6. **At most two open improvement pull requests.** If two are waiting, don't open a third: add findings to the
-   newest one's report instead.
+6. **No pile-ups.** Several runs work at once (features, bugs and data, speed). Keep each pull request to one
+   area so it merges cleanly; before starting, fix any of your track's open pull requests that conflict or fail.
 7. **Keep the owner's look.** Amber labels, white figures, green/red only for good/bad, the navy flowing background,
    Bull the dog, the ticker tape, the 12-hour clock, light/dark themes through CSS variables. Improve within it; never
    restyle it.

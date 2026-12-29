@@ -10,7 +10,18 @@ Things the owner has asked for, sometimes more than once. Apply them without bei
 whenever the owner repeats or adds one.
 
 - **Big, finished changes each run**, not one small tweak (2026-11-11): a whole feature, page or roadmap stage, fully
-  checked, as one pull request. Runs every 3 hours.
+  checked, as one pull request.
+- **Faster, always better (2026-12-29):** "one improvement every three hours is way too slow". Three kinds of run
+  work in parallel, every 2 hours or so: features (R&D), quality (bugs, glitches, data that doesn't show, looks), and
+  speed/smoothness. As newer Claude models arrive they run these too: make the program better, smarter, faster, with
+  no bugs or glitches, smooth, good-looking, and every figure showing up as it should.
+- **A Bloomberg substitute in the owner's own design (2026-12-29, "remember"):** every run moves the program toward a
+  personal Bloomberg (data, tools, maths, workflows) in the owner's look, never a copy of Bloomberg's screens.
+- **Use the plugins and skills every run (2026-12-29):** superpowers (brainstorming, systematic-debugging, TDD,
+  verification), supermatt (grilling, qa, code-review), frontend-design, finance-ui, unslop, the Design plugin
+  (design-critique, accessibility-review, ux-copy), VectorLab ux-audit, ux-ui-audit, webapp-testing, fin-* for finance
+  features, eng-* and sec-* where they fit. The report lists which ones ran and what each found.
+- **Merge without asking (2026-12-29):** every pull request whose checks pass is merged by the hourly merge task.
 - **The three mantras (owner's words, 2026-11-11):** 1. simplicity scales; 2. innovation (new, intuitive ways to use
   maths that works and checks itself, with cool design that is intuitive to people); 3. arbitrage and fundamental
   market edge (financial arbitrage with self-checks; the resources, tools, data and maths at the highest professional
