@@ -10,7 +10,12 @@ Things the owner has asked for, sometimes more than once. Apply them without bei
 whenever the owner repeats or adds one.
 
 - **Big, finished changes each run**, not one small tweak (2026-11-11): a whole feature, page or roadmap stage, fully
-  checked, as one pull request. Runs every 3 hours.
+  checked, as one pull request.
+- **Faster, always better (2026-12-29):** "one improvement every three hours is way too slow". Three kinds of run
+  work in parallel, every 2 hours or so: features (R&D), quality (bugs, glitches, data that doesn't show, looks), and
+  speed/smoothness. As newer Claude models arrive they run these too: make the program better, smarter, faster, with
+  no bugs or glitches, smooth, good-looking, and every figure showing up as it should.
+- **Merge without asking (2026-12-29):** every pull request whose checks pass is merged by the hourly merge task.
 - **The three mantras (owner's words, 2026-11-11):** 1. simplicity scales; 2. innovation (new, intuitive ways to use
   maths that works and checks itself, with cool design that is intuitive to people); 3. arbitrage and fundamental
   market edge (financial arbitrage with self-checks; the resources, tools, data and maths at the highest professional

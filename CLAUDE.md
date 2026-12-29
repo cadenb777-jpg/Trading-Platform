@@ -916,7 +916,7 @@ The owner is a beginner. Explain changes in plain language, keep steps small, an
   R&D work list:
   docs/research/institutional-edge.md.
 - Scheduled improvement sessions follow docs/improvement/PLAYBOOK.md: propose only (branch + pull request with a
-  plain-language report), never merge, never trade, never weaken security; the owner approves every change. Lessons
+  plain-language report), never merge themselves (the hourly merge task merges pull requests whose checks pass), never trade, never weaken security. Lessons
   (approved / turned down / rejected by experiment) go in docs/improvement/LESSONS.md.
 
 ## Fincept Terminal (remember this project)
