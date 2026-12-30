@@ -822,3 +822,18 @@
   background: var(--high);
   outline: none;
 }
+
+/* in-page view tabs: sentence case in Inter (tracked capitals read as shouting next to the amber section titles) */
+:root[data-look='terminal'] :is(.tabs .tab, .tab) {
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+/* the active tab: one amber line (it had a section-colour line and an amber border on top of each other) */
+:root[data-look='terminal'] :is(.tabs .tab, .tab):is(.active, [aria-selected='true']) {
+  color: var(--text);
+  border-bottom-color: transparent;
+  box-shadow: inset 0 -2px 0 var(--term-amber);
+}
