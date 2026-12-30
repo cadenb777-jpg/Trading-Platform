@@ -105,7 +105,8 @@ function indexCard(index: { symbol: string; name: string }, onOpen: () => void) 
     'div',
     { class: 'idx-card', role: 'button', tabindex: 0, title: `Open ${index.name} chart`, onclick: onOpen, onkeydown: (e: Event) => (e as KeyboardEvent).key === 'Enter' && e.target === card && onOpen() },
     h('div', { class: 'idx-head' }, h('span', { class: 'idx-name' }, index.name), h('span', { class: 'idx-sym', ...tickerAttr(index.symbol) }, index.symbol.replace('$', ''))),
-    h('div', { class: 'idx-quote' }, h('div', {}, price, change), h('div', { class: 'segmented tiny idx-ranges' }, ...rangeButtons)),
+    // the range switch is one control above the cards (calm design: it was repeated on every card)
+    h('div', { class: 'idx-quote' }, h('div', {}, price, change)),
     h('div', { class: 'idx-chart-wrap' }, chartBox, legend),
     h('div', { class: 'idx-range' }, rangePrev),
   );
@@ -217,7 +218,7 @@ function indexCard(index: { symbol: string; name: string }, onOpen: () => void) 
     return quote?.last != null ? { index: index.name, last: quote.last, prevClose: quote.prevClose ?? null, changePercent: delta ? Number(delta.percent.toFixed(2)) : null } : null;
   };
 
-  return { card, onQuote, loadSparkline: loadCandles, snapshot };
+  return { card, onQuote, loadSparkline: loadCandles, snapshot, setRange, range: () => range };
 }
 
 export function createHomePage(onOpenChart: (ref: MarketRef) => void, onOpenCalendar: () => void, openPage: (route: string, method?: string, ...args: unknown[]) => void) {
@@ -226,8 +227,9 @@ export function createHomePage(onOpenChart: (ref: MarketRef) => void, onOpenCale
   const marketPill = h('span', { class: 'market-pill' });
   const bannerText = h('span', {});
   const banner = h('div', { class: 'helper-banner', hidden: true }, bannerText, ' ', h('a', { href: HELPER_GUIDE, target: '_blank', rel: 'noopener' }, 'Helper guide'));
-  const showBanner = (up: boolean) => {
-    banner.hidden = up && !helper.tooOld;
+  const showBanner = (_up: boolean) => {
+    // a helper that isn't running is said once for every page by the shell's notice (src/ui/offline.ts)
+    banner.hidden = !helper.tooOld;
     bannerText.replaceChildren(
       helper.tooOld
         ? h('b', {}, HELPER_OUTDATED)
@@ -513,6 +515,22 @@ export function createHomePage(onOpenChart: (ref: MarketRef) => void, onOpenCale
     open?: { label: string; go: () => void };
     cls?: string;
   }
+  /** One range switch for every index card (they always shared the choice; each card had its own copy of the buttons). */
+  function indexRanges() {
+    const start = cards[0]?.range() ?? '5m';
+    const buttons = (Object.keys(CARD_RANGES) as CardRange[]).map((r) =>
+      h('button', { type: 'button', class: r === start ? 'active' : '', 'aria-pressed': String(r === start), title: CARD_RANGES[r].label, 'aria-label': CARD_RANGES[r].label, onclick: () => pick(r) }, CARD_RANGES[r].button),
+    );
+    const pick = (r: CardRange) => {
+      for (const b of buttons) {
+        const on = b.getAttribute('aria-label') === CARD_RANGES[r].label;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', String(on));
+      }
+      cards.forEach((c) => c.setRange(r));
+    };
+    return h('div', { class: 'idx-ranges-bar' }, h('span', { class: 'muted small' }, 'Candles'), h('div', { class: 'segmented tiny', role: 'group', 'aria-label': 'Chart range for every index' }, ...buttons));
+  }
   const why = createMarketReadWidget();
   const parts: Record<WidgetId, WidgetParts> = {
     read: { icon: 'pulse', body: [why.body], asOf: why.asOf, onRefresh: () => void why.refresh(), open: { label: 'Open the Monitor', go: () => (location.hash = '#monitor') } },
@@ -520,6 +538,7 @@ export function createHomePage(onOpenChart: (ref: MarketRef) => void, onOpenCale
     indexes: {
       icon: 'chart',
       body: [
+        indexRanges(),
         h('div', { class: 'idx-row', role: 'group', 'aria-label': 'Market indexes' }, ...cards.map((c) => c.card)),
       ],
       onRefresh: () => cards.forEach((c) => c.loadSparkline()),

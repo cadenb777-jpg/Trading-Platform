@@ -837,3 +837,57 @@
   border-bottom-color: transparent;
   box-shadow: inset 0 -2px 0 var(--term-amber);
 }
+
+/* ---------- helper offline (src/ui/offline.ts): one notice, quiet page lines ---------- */
+.offline-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 16px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--calm-hair, var(--line));
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.offline-notice b {
+  color: var(--text);
+  font-weight: 600;
+}
+.offline-notice a {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.offline-notice[hidden] {
+  display: none;
+}
+.ap-error.ap-offline,
+.macro-error.ap-offline {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+@media (max-width: 600px) {
+  .offline-notice {
+    flex-wrap: wrap;
+    margin: 8px 8px 0;
+  }
+  .offline-notice a {
+    margin-left: 0;
+  }
+}
+.ap-offline:not(.ap-error, .macro-error) {
+  color: var(--muted);
+}
+
+/* Home: one candle-range switch above the index cards */
+.idx-ranges-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 8px;
+}

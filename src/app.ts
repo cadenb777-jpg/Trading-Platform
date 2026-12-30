@@ -1,4 +1,5 @@
 import { paintTone } from './ui/steadyTone';
+import { offlineNotice, quietOffline } from './ui/offline';
 import { initTouchMode } from './ui/touch';
 import './installLocaleGuard';
 import './style.css';
@@ -279,6 +280,8 @@ if (isAiWindow) {
   assistant.focus();
 } else {
   const views = h('div', { class: 'views' });
+  // the long "helper isn't running" message is said once (offlineNotice); every page's copy becomes a quiet line
+  quietOffline(views);
   const updateBanner = h('div', { class: 'update-banner', hidden: true, role: 'status' });
   let bannerDismissed = false;
   let updateError = '';
@@ -611,7 +614,7 @@ if (isAiWindow) {
   document.querySelector('#app')!.append(
     h('a', { class: 'skip-link', href: '#content', onclick: (e: Event) => (e.preventDefault(), focusPageHeading()) }, 'Skip to content'),
     rail,
-    h('main', { class: 'app-main', id: 'content', tabindex: -1 }, top, updateBanner, schwabLoginNotice(), views, createStatusBar({ openHealth: (a) => openDataHealth(a), openSettings: (s) => void openSettings(s) })),
+    h('main', { class: 'app-main', id: 'content', tabindex: -1 }, top, updateBanner, offlineNotice(), schwabLoginNotice(), views, createStatusBar({ openHealth: (a) => openDataHealth(a), openSettings: (s) => void openSettings(s) })),
     drawer,
   );
   helper.onAvailability(showUpdateBanner);

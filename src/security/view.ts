@@ -15,6 +15,8 @@ import { combineHoldings, myPortfolios } from '../portfolio/account';
 import { persist, state } from '../state';
 import type { Timeframe } from '../types';
 import { h, toast } from '../ui/dom';
+import { actionMenu } from '../ui/actionMenu';
+import { icon } from '../ui/icons';
 import { linkPanel } from '../ui/linkGroups';
 import { tickerAttr } from '../ui/tickerCard';
 import { chartTab, type ChartTab } from './chartTab';
@@ -92,17 +94,25 @@ export function createSecurityView(o: ViewOptions) {
       : null,
   );
 
+  // calm design (owner, 2026-12-30): the three most used actions stay as buttons, Refresh is an icon, the rest is one menu
+  const refreshBtn = h('button', { type: 'button', class: 'icon-btn', title: 'Load fresh data', 'aria-label': 'Refresh', onclick: () => (forget(symbol), load(symbol, tab, false, true)) }, icon('refresh', 15));
   const actions = h(
     'div',
     { class: 'sv-actions' },
-    h('button', { type: 'button', class: 'btn small', onclick: () => addToWatchlist() }, '+ Watchlist'),
-    h('button', { type: 'button', class: 'btn small', onclick: async () => (await import('../ui/alerts')).openAlertsDialog({ provider: 'schwab', symbol }, last) }, 'Alert'),
     h('button', { type: 'button', class: 'btn small', title: 'The full Chart page with this symbol and timeframe', onclick: () => openInChart() }, 'Open in Chart'),
-    h('button', { type: 'button', class: 'btn small', title: 'The company’s SEC accounts, ratios, quality and valuation (DCF, comparables)', onclick: () => (location.hash = `#research/${symbol.replace(/^\$/, '')}`) }, 'Company analysis'),
     h('button', { type: 'button', class: 'btn small', title: 'Fills in the Trade page’s ticket. You still preview and confirm there; nothing is placed from here.', onclick: async () => isCompanyLike(symbol) ? (await import('../trade/webull')).openOrderTicket({ symbol, side: 'BUY' }) : toast('The order ticket takes US stocks and ETFs') }, 'Trade ticket'),
     ai.button,
-    h('button', { type: 'button', class: 'btn small ghost', title: 'Load fresh data', onclick: () => (forget(symbol), load(symbol, tab, false, true)) }, 'Refresh'),
+    refreshBtn,
+    actionMenu(
+      [
+        { label: 'Add to watchlist', run: () => addToWatchlist() },
+        { label: 'Set an alert', run: async () => (await import('../ui/alerts')).openAlertsDialog({ provider: 'schwab', symbol }, last) },
+        { label: 'Company analysis', title: 'The company’s SEC accounts, ratios, quality and valuation (DCF, comparables)', run: () => (location.hash = `#research/${symbol.replace(/^\$/, '')}`) },
+      ],
+      { below: true },
+    ),
   );
+
 
   const el = h(
     'div',
