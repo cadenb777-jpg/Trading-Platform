@@ -948,3 +948,55 @@
 .jr-activity-table tr:is(.act-refused, .act-cancelled, .act-failed) td:last-child {
   color: var(--muted);
 }
+
+/* ---------- Account → Performance (src/portfolio/performanceView.ts) ---------- */
+.pf-sentence {
+  margin: 4px 0 10px;
+  font-size: 14px;
+  color: var(--text);
+}
+.pf-details > summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 12.5px;
+  width: max-content;
+  max-width: 100%;
+}
+.pf-details[open] > summary {
+  margin-bottom: 10px;
+}
+.pf-kv {
+  max-width: 560px;
+}
+.pf-chart {
+  margin: 12px 0;
+  min-height: 200px;
+}
+.pf-contrib {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+.pf-sub {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.pf-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.pf-table td {
+  padding: 4px 0;
+  border-top: 1px solid var(--calm-hair, var(--line));
+}
+.pf-table td:first-child {
+  text-align: left;
+}
+.pf-table td.up {
+  color: var(--up-text);
+}
+.pf-table td.down {
+  color: var(--down-text);
+}

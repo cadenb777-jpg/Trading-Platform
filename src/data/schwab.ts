@@ -25,6 +25,9 @@ export const SCHWAB_LOGIN_HELPER_VERSION = 47;
 /** The assistant's activity log (audit.add / audit.list) needs at least this version; older helpers keep it in this tab only. */
 export const AUDIT_HELPER_VERSION = 108;
 export const auditReady = () => !helper.tooOld && (helper.version ?? 0) >= AUDIT_HELPER_VERSION;
+/** Account → Performance (performance.account: time- and money-weighted returns from your holdings history). */
+export const PERFORMANCE_HELPER_VERSION = 108;
+export const performanceReady = () => !helper.tooOld && (helper.version ?? 0) >= PERFORMANCE_HELPER_VERSION;
 /** Charts, quotes, news and the calendar work with any helper from this version on. */
 const CORE_HELPER_VERSION = 2;
 /** The analysis engine (Flow, Research, Macro, Portfolios, Clients, AI) needs at least this version. */

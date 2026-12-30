@@ -30,6 +30,7 @@ import { h, openModal, openPopover, timeAgo, toast } from '../ui/dom';
 import { actionMenu, type MenuItem } from '../ui/actionMenu';
 import { icon } from '../ui/icons';
 import { isEmptyAccount, sourceTagNeeded, syncFreshness } from '../portfolio/accountCards';
+import { performancePanel } from '../portfolio/performanceView';
 import { infoTip, termLabel } from '../ui/glossary';
 import { openNewsSummary } from '../ui/newsSummary';
 import { keepScroll } from '../ui/keepScroll';
@@ -392,6 +393,7 @@ export function createAccountPage(openPortfolio: (id: string) => void, openTrade
       single && !single.webullAccount ? '' : panel(single ? 'Account' : 'Accounts', 'Imported statements, synced Webull accounts and portfolios marked as yours. Click a card to see that account alone.', accountsBox, emptyBox, webull),
       workingOrdersCard(),
       holdingsBox,
+      performancePanel(chosen.map((p) => p.id)),
       riskBox,
       tearSheetFor(riskRows(valued)),
       newsBox,
