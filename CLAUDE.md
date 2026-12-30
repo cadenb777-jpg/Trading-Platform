@@ -368,6 +368,9 @@ The owner is a beginner. Explain changes in plain language, keep steps small, an
   Design patterns (Bloomberg organisation, owner 2026-11-18): docs/research/bloomberg-patterns.md is the rulebook (title line,
   view tabs in `.ap-tabrow` under it via pageFrame, flat panels with tinted title bars, kv lists, banded tables, nothing
   twice on a screen). Charts is its own destination (section 'charts').
+  Calm design (2026-12-30, owner; docs/design.md "Calm design"): Inter (bundled 'Inter TP') for words, TP Mono for numbers,
+  amber only for section titles/active tabs, card = main action + one src/ui/actionMenu.ts menu, no repeated tags, empty
+  items folded; reference = Account cards (src/portfolio/accountCards.ts rules). It replaces "one font everywhere" below.
   Terminal look (2026-11-19, owner: "terminal feel, but the Apple glass"): src/terminal.css under :root[data-look='terminal']
   (default; Settings > Appearance > Look, 'classic' = the earlier look; theme.ts setLook/initLook). One font everywhere: TP Mono
   (JetBrains Mono with a plain zero, renamed per the OFL, src/fonts, scripts/make_tp_mono.py). Glass panels, amber codes, dense

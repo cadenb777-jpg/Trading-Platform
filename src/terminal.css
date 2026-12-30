@@ -499,3 +499,313 @@
 .status-bar .sb-updated { min-width: 19ch; justify-content: flex-start; }
 .status-bar .sb-session { min-width: 0; }
 .status-bar :is(.sb-lat, .sb-updated) { font-variant-numeric: tabular-nums; }
+
+/* ======================================================================================================================
+   Calm design (owner, 2026-12-30): Bloomberg's density with institutional-fintech calm. Nothing is removed; the
+   hierarchy is clearer and the noise is lower.
+     - words (navigation, titles, labels, badges, buttons) in Inter (bundled, src/fonts/inter-latin-wght.woff2, OFL);
+       numbers, tickers, prices and key hints stay in TP Mono with tabular figures, so decimals line up;
+     - bright white for figures, cool grey for labels, amber only for section titles and the active tab;
+     - hairline dividers instead of boxes inside boxes; one card surface; quiet "i" tips and keycaps;
+     - cards: the card itself is the main action, the rest sits in one "⋯" menu (src/ui/actionMenu.ts).
+   Applies to the terminal look (the default). Patterns: docs/design.md "Calm design".
+   ====================================================================================================================== */
+@font-face { font-family: 'Inter TP'; font-weight: 100 900; font-display: swap; src: url('./fonts/inter-latin-wght.woff2') format('woff2'); }
+
+:root[data-look='terminal'] {
+  --font-ui: 'Inter TP', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', Roboto, sans-serif;
+  --font-display: var(--font-ui);
+  --font-mono: var(--font-term);
+  --calm-hair: rgba(255, 255, 255, 0.06);
+}
+:root[data-look='terminal']:not([data-theme='light']) {
+  --surface: #131417;
+  --text: #f5f5f7;
+  --text-strong: #f5f5f7;
+  --muted: #8e8e93;
+  --line: var(--calm-hair);
+  --term-amber: #f59e0b;
+  --glass-panel: color-mix(in srgb, #131417 92%, transparent);
+  --bb-panel: var(--glass-panel);
+}
+:root[data-look='terminal'][data-theme='light'] {
+  --calm-hair: rgba(11, 27, 46, 0.08);
+}
+
+/* words in Inter, numbers in mono */
+:root[data-look='terminal'] body {
+  font-family: var(--font-ui);
+  font-size: 13px;
+  letter-spacing: -0.005em;
+}
+:root[data-look='terminal'] :is(input, select, textarea, button) {
+  font-family: var(--font-ui);
+}
+:root[data-look='terminal'] :is(.num, .sv-num, td.num, th.num, [data-ticker], kbd, code, .code-hint, .mono, .tp-num, input[type='number']) {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-look='terminal'] :is(.panel-head h3, .sv-panel-title, .fn-tile-head h3, .pr-sec h3, .section-title, .settings-section, .ap-header h1, .brief-hello, .hero-greeting, .greeting) {
+  font-family: var(--font-ui);
+}
+:root[data-look='terminal'] :is(.panel-head h3, .sv-panel-title, .fn-tile-head h3, .pr-sec h3, .section-title) {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+/* big headline figures: Inter with tabular figures (mono commas look gappy at display sizes) */
+:root[data-look='terminal'] :is(.acct-hero-value, .acct-card-value, .sv-last, .stat-card .value, .stat-value) {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1, 'cv11' 1;
+  letter-spacing: -0.02em;
+}
+/* column labels: quiet grey, not a second accent colour */
+:root[data-look='terminal'] table th {
+  color: var(--muted);
+  font-family: var(--font-ui);
+  font-weight: 500;
+}
+
+/* keycaps: the page codes in the top row and menus are hints, not boxes */
+:root[data-look='terminal'] .code-hint {
+  padding: 0 4px;
+  border: 1px solid var(--calm-hair);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--faint);
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+:root[data-look='terminal'] .sub-tab.active .code-hint,
+:root[data-look='terminal'] .sub-tab[aria-current] .code-hint {
+  color: var(--term-amber-dim);
+}
+
+/* "i" tips: present but quiet until you point at them */
+:root[data-look='terminal'] .info-tip {
+  opacity: 0.45;
+  border-color: currentColor;
+  transition: opacity 120ms ease;
+}
+:root[data-look='terminal'] :is(.info-tip:hover, .info-tip:focus-visible, .info-tip.open, *:hover > .info-tip) {
+  opacity: 1;
+}
+
+/* badges: a quiet tag, never a second headline */
+:root[data-look='terminal'] .badge {
+  font-family: var(--font-ui);
+  font-weight: 500;
+  font-size: 10.5px;
+  letter-spacing: 0.01em;
+  background: transparent;
+  border: 1px solid var(--calm-hair);
+  color: var(--muted);
+}
+:root[data-look='terminal'] .badge.accent {
+  color: var(--link);
+  border-color: color-mix(in srgb, var(--link) 35%, transparent);
+}
+
+/* ---------- account cards (reference for every card grid) ---------- */
+:root[data-look='terminal'] .acct-cards {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+:root[data-look='terminal'] .acct-card {
+  position: relative;
+  gap: 10px;
+  padding: 14px 14px 10px;
+  background: var(--surface);
+  border: 1px solid var(--calm-hair);
+  border-radius: 8px;
+  transition: border-color 120ms ease, background-color 120ms ease;
+}
+.acct-card.is-link {
+  cursor: pointer;
+}
+.acct-card.is-link:hover {
+  border-color: color-mix(in srgb, var(--term-amber, #f59e0b) 40%, transparent);
+}
+.acct-card.is-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.acct-card-head {
+  flex-wrap: nowrap;
+  min-height: 20px;
+}
+.acct-card-head b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  font-size: 13px;
+}
+.acct-card-head .badge {
+  flex: none;
+}
+.acct-card-head .acct-tail {
+  font-family: var(--font-mono);
+  color: var(--muted);
+  font-weight: 500;
+}
+:root[data-look='terminal'] .acct-card-value {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.acct-lines {
+  display: grid;
+  gap: 0;
+}
+.acct-lines .acct-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--calm-hair, var(--line));
+}
+.acct-lines .acct-line:first-child {
+  border-top: 0;
+}
+.acct-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--calm-hair, var(--line));
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.acct-foot .acct-meta {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status-dot {
+  display: inline-block;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.status-dot.fresh {
+  background: var(--up);
+}
+.status-dot.stale {
+  background: var(--term-amber, #f59e0b);
+}
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+.icon-btn:hover,
+.icon-btn[aria-expanded='true'] {
+  color: var(--text);
+  background: var(--raised);
+  border-color: var(--calm-hair, var(--line));
+}
+.icon-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.icon-btn[aria-busy='true'] svg {
+  animation: icon-spin 900ms linear infinite;
+}
+@keyframes icon-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .icon-btn[aria-busy='true'] svg {
+    animation: none;
+  }
+}
+
+/* empty accounts: one quiet fold under the cards */
+.acct-empty {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.acct-empty > summary {
+  cursor: pointer;
+  padding: 4px 0;
+  width: max-content;
+}
+.acct-empty-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 2px;
+  border-top: 1px solid var(--calm-hair, var(--line));
+}
+.acct-empty-row .acct-empty-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+}
+
+/* ---------- the "⋯" action menu (src/ui/actionMenu.ts) ---------- */
+.am {
+  position: relative;
+  display: inline-flex;
+}
+.am-list {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  min-width: 190px;
+  padding: 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: 0 12px 32px #00000066;
+}
+.am-list.below {
+  top: calc(100% + 4px);
+  bottom: auto;
+}
+.am-list[hidden] {
+  display: none;
+}
+.am-item {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font: 500 12.5px var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.am-item:hover,
+.am-item:focus-visible {
+  background: var(--high);
+  outline: none;
+}

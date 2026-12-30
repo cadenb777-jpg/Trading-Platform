@@ -106,6 +106,31 @@ tabs, a function bar, a launchpad, a status bar and a widget dashboard, all in o
 - **Remove before adding.** A new visual touch replaces an old one or proves it helps a task; review new pages
   against this list before merging.
 
+## Calm design (owner, 2026-12-30)
+
+Bloomberg density with institutional-fintech calm. Reorganise and de-noise; never remove a figure or a feature.
+Reference implementation: the Account page cards (src/pages/accountPage.ts, styles at the end of src/terminal.css).
+
+- **Type:** words (navigation, titles, labels, badges, buttons) in Inter (bundled as `Inter TP`); numbers, tickers,
+  prices and key hints in TP Mono with tabular figures (class `num`). Big headline figures use Inter with tabular
+  figures (mono commas look gappy at display sizes).
+- **Colour:** figures `#f5f5f7`, labels `#8e8e93` (`--muted`), amber only for section titles and the active tab.
+  Column labels are grey, not a second accent.
+- **Surfaces:** one card surface (`--surface` #131417) with a hairline (`--calm-hair`, 6% white). Use dividers inside
+  cards, not boxes inside boxes.
+- **Actions:** the card or row itself is the main action (role=button, Enter/Space). Secondary actions go in one
+  `actionMenu()` (src/ui/actionMenu.ts, "⋯"). Frequent utilities are an `icon-btn` with a label and tooltip (sync =
+  refresh icon). Never a stack of outlined buttons per item.
+- **Badges:** drop a tag the title already says (`sourceTagNeeded`). Tags are quiet outlines.
+- **Metadata:** one caption line at the card's foot with a `status-dot` (fresh green, stale amber; `syncFreshness`).
+- **Empty items** ($0, nothing held) fold into one quiet `details` line under the grid (`isEmptyAccount`).
+- **Alignment:** card heads don't wrap (the name truncates with its full text in the tooltip), so every card's
+  first figure sits on the same line.
+- **Quiet chrome:** "i" tips at 45% opacity until hovered or focused; page codes as small keycaps (`.code-hint`).
+
+Roll-out order: Account (done), Portfolios, Trade, Journal, then the other sections. Each page goes through the
+release audit at 1536 and 390 in both themes.
+
 ## Do
 
 - Use tokens for every colour; add a token (both themes) rather than a hex in a rule.
