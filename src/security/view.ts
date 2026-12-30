@@ -88,7 +88,9 @@ export function createSecurityView(o: ViewOptions) {
   const related = h('div', { class: 'sv-related' });
   const ai = insightButton(() =>
     symbol
-      ? { topic: 'research', symbol: symbol.replace(/^\$/, ''), title: `Security summary: ${symbol}`, data: { tab: tabDef(tab).label, ...shared } }
+      ? isFund
+        ? { topic: 'research', asset: 'fund', symbol: symbol.replace(/^\$/, ''), title: `Fund summary: ${symbol}`, data: { tab: tabDef(tab).label, kind: 'fund', ...shared } }
+        : { topic: 'research', asset: 'company', symbol: symbol.replace(/^\$/, ''), title: `Security summary: ${symbol}`, data: { tab: tabDef(tab).label, ...shared } }
       : null,
   );
 
