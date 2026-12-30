@@ -30,6 +30,8 @@ export function actionMenu(items: MenuItem[], opts: { label?: string; below?: bo
   const root = h('div', { class: 'am' }, toggle, list);
 
   const onDoc = (e: Event) => {
+    // a menu whose card was redrawn away: drop the listener instead of keeping the old card alive
+    if (!root.isConnected) return document.removeEventListener('pointerdown', onDoc, true);
     if (!root.contains(e.target as Node)) close(false);
   };
   function open(focus = 0) {

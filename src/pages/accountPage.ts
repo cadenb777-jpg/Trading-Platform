@@ -156,6 +156,8 @@ function flashChanges(holdings: HTMLElement, overview: HTMLElement, before: Map<
 
 export function createAccountPage(openPortfolio: (id: string) => void, openTrade: (accountId: string, kind?: 'stocks' | 'futures') => void) {
   let prefs: DisplayPrefs = readPrefs(storage());
+  /** Webull accounts being synced now (kept across repaints so the icon stays busy). */
+  const syncing = new Set<string>();
   let columns = readColumns();
   /** Redraws the parts that follow the display choices (set by each load). */
   let paint: () => void = () => {};
@@ -341,6 +343,11 @@ export function createAccountPage(openPortfolio: (id: string) => void, openTrade
     };
     const drawOverview = () => overviewBox.replaceChildren(overview(report, total, valued, single));
     const drawAccounts = () => {
+      // live prices repaint every few seconds: don't pull the cards out from under an open menu or keyboard focus
+      // (the figures catch up on the next repaint after you move on)
+      const busy = [accountsBox, emptyBox].some((b) => b.contains(document.activeElement) || b.querySelector('.am-list:not([hidden])'));
+      if (busy && accountsBox.childElementCount) return;
+      const emptyOpen = !!emptyBox.querySelector<HTMLDetailsElement>('details.acct-empty')?.open;
       // calm design: accounts with nothing in them fold into one quiet line under the cards
       const cards = chosen.map((p, i) => ({ p, card: accountCard(p, valued, types[i], !single) }));
       const full = cards.filter((c) => !c.card.empty);
@@ -350,7 +357,7 @@ export function createAccountPage(openPortfolio: (id: string) => void, openTrade
         full.length && empty.length
           ? h(
               'details',
-              { class: 'acct-empty' },
+              { class: 'acct-empty', open: emptyOpen },
               h('summary', {}, `Empty accounts (${empty.length})`),
               ...empty.map((c) => emptyRow(c.p)),
             )
@@ -647,20 +654,25 @@ export function createAccountPage(openPortfolio: (id: string) => void, openTrade
 
     /** Sync as a small refresh icon (it spins while Webull answers). */
     function syncIcon(p: Saved) {
-      const btn = h('button', { type: 'button', class: 'icon-btn', title: `Sync ${p.name} from Webull (reads holdings, never trades)`, 'aria-label': `Sync ${p.name}` }, icon('refresh', 15)) as HTMLButtonElement;
+      const id = p.webullAccount!;
+      const busy = syncing.has(id);
+      const btn = h('button', { type: 'button', class: 'icon-btn', title: busy ? 'Syncing…' : `Sync ${p.name} from Webull (reads holdings, never trades)`, 'aria-label': `Sync ${p.name}`, disabled: busy, 'aria-busy': busy ? 'true' : undefined }, icon('refresh', 15)) as HTMLButtonElement;
       btn.addEventListener('click', async (e) => {
         e.stopPropagation();
+        if (syncing.has(id)) return;
+        // kept outside the card: a repaint mid-sync draws the icon still busy, so a second press can't start another
+        syncing.add(id);
         btn.disabled = true;
         btn.setAttribute('aria-busy', 'true');
         try {
-          await syncAccounts(p.webullAccount!, syncNote);
-          synced();
+          await syncAccounts(id, syncNote);
         } finally {
+          syncing.delete(id);
           btn.disabled = false;
           btn.removeAttribute('aria-busy');
         }
+        synced();
       });
-      btn.addEventListener('keydown', (e) => e.stopPropagation());
       return btn;
     }
 
@@ -698,15 +710,17 @@ export function createAccountPage(openPortfolio: (id: string) => void, openTrade
       const line = (label: string | Node, v: Node | string, cls = '') => h('div', { class: 'acct-line' }, h('span', { class: 'muted small' }, label), h('span', { class: `num ${cls}` }, v));
       // calm design (owner, 2026-12-30): in the combined view the card itself opens the account; sync is an icon and
       // the rest is one "⋯" menu, instead of four outlined buttons per card
+      // the name is the card's real button (screen readers then still reach the sync icon and the menu as their own
+      // buttons); a click anywhere else on the card does the same for the mouse
       const el = h(
         'div',
-        combined
-          ? { class: 'acct-card is-link', role: 'button', tabindex: 0, 'aria-label': `${p.name}: view this account alone`, title: 'Click to see this account alone' }
-          : { class: 'acct-card' },
+        { class: combined ? 'acct-card is-link' : 'acct-card' },
         h(
           'div',
           { class: 'acct-card-head' },
-          h('b', { title: p.name }, p.name),
+          combined
+            ? h('button', { type: 'button', class: 'acct-open', title: `${p.name}: click to see this account alone`, 'aria-label': `${p.name}: view this account alone`, onclick: () => choose(p.id) }, h('b', {}, p.name))
+            : h('b', { title: p.name }, p.name),
           typeName ? h('span', { class: `badge ${type === 'taxable' ? '' : 'accent'}`, title: 'How this account is taxed (change it in the Taxes section)' }, typeName) : null,
           p.webullAccount && sourceTagNeeded(p.name, 'Webull') ? h('span', { class: 'badge' }, 'Webull') : null,
         ),
@@ -724,17 +738,11 @@ export function createAccountPage(openPortfolio: (id: string) => void, openTrade
         ),
         h('div', { class: 'acct-foot' }, ...syncCaption(p, n), p.webullAccount ? syncIcon(p) : '', actionMenu(cardActions(p))),
       );
-      if (combined) {
+      if (combined)
         el.addEventListener('click', (e) => {
-          if ((e.target as Element).closest('button, a, .info-tip')) return;
+          if ((e.target as Element).closest('button, a, .info-tip, .am') || getSelection()?.toString()) return;
           choose(p.id);
         });
-        el.addEventListener('keydown', (e) => {
-          if (e.target !== el || (e.key !== 'Enter' && e.key !== ' ')) return;
-          e.preventDefault();
-          choose(p.id);
-        });
-      }
       return { el, empty: isEmptyAccount(value, n) };
     }
 
