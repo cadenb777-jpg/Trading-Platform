@@ -356,3 +356,4 @@ whenever the owner repeats or adds one.
   year-to-date total must be matched by business-day count, not by date: on 6 October 4 days against 5 read as −20% on
   flat pay. A flaky timing test is a measurement: find what holds the loop before loosening the bound.
 - 2026-12-30 · Calm design: Account cards as the reference (Inter + mono numbers, card opens the account, ⋯ menu, sync icon, empty accounts folded, status dots) · proposed.
+- 2026-12-30 · Overhaul in one piece (owner: no scheduled building; one big overhaul, then scheduled debug-and-fix runs only): calm design app-wide, operator action kinds + preview + activity log, performance maths, show_account, command-bar AI asks · proposed.

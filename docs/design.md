@@ -128,7 +128,8 @@ Reference implementation: the Account page cards (src/pages/accountPage.ts, styl
   first figure sits on the same line.
 - **Quiet chrome:** "i" tips at 45% opacity until hovered or focused; page codes as small keycaps (`.code-hint`).
 
-Roll-out order: Account (done), Portfolios, Trade, Journal, then the other sections. Each page goes through the
+Done app-wide in the 2026-12-30 overhaul: Account cards, view tabs, the security header (⋯ menu), Home's single index range
+switch, one helper-offline notice (src/ui/offline.ts) instead of a red box per page. New screens follow the same rules. Each page goes through the
 release audit at 1536 and 390 in both themes.
 
 ## Do

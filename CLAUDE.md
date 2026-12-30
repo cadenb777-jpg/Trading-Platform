@@ -695,6 +695,17 @@ The owner is a beginner. Explain changes in plain language, keep steps small, an
 
 - helper/engine/selfcheck.py runs every 30 minutes (security, data, accuracy, speed), keeps ~/.trading-platform/
   selfcheck.json, shows in the status bar (src/ui/selfCheck.ts, helper v53+) and goes into Send diagnostics.
+- Operator (overhaul 2026-12-30; docs/research/operator-architecture.md): AI actions have a kind (read/view/mutate,
+  src/ai/actions.ts kindOf); mutate actions (create_portfolio, create_alert, remove_from_watchlist) show a
+  before/after card (previewFor + src/ai/activity.ts confirmPreview) and run only on the owner's button; every action
+  is logged (helper 108 engine/audit.py audit.add/list, collection 'audit', engine-only, masked, newest 2,000;
+  Journal → Activity, src/journal/activityView.ts). show_account (view, Undo; pickAccount never guesses);
+  get_my_performance (helper read tool). Account → Performance = performance.account (engine/performance.py: TWR,
+  XIRR, largest fall, contributions vs SPY from the seen logs, split-adjusted; cash left out; src/portfolio/
+  performance.ts + performanceView.ts). Command bar "Ask the AI" for plain-English requests (looksLikeRequest).
+  src/ai/noTrading.test.ts: the assistant's files can't reach orders, previews, cancels, broker syncs or settings.
+  Helper offline: one notice under the top bar (src/ui/offline.ts); quietOffline turns every page's copy of
+  HELPER_NOT_RUNNING into a quiet line.
 - Research → Where the money comes from: helper/engine/segments.py reads 10-K XBRL dimensional facts (product,
   segment, region, segment margin) + the label file; src/research/segmentsView.ts.
 - Research → Debt and dilution (helper 68, DEBT_LADDER_HELPER_VERSION/debtLadderReady; src/research/debtDilution.ts pure +
