@@ -891,3 +891,60 @@
   gap: 8px;
   margin-bottom: 8px;
 }
+
+/* ---------- the assistant's before/after card (src/ai/activity.ts) and Journal → Activity ---------- */
+.dp {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.dp-table td {
+  overflow-wrap: anywhere;
+}
+.dp-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.dp-table :is(th, td) {
+  padding: 6px 8px;
+  border-top: 1px solid var(--calm-hair, var(--line));
+  text-align: left;
+}
+.dp-table td:first-child {
+  font-family: var(--font-mono);
+  color: var(--text);
+}
+.dp-checks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 4px;
+}
+.dp-checks .ok {
+  color: var(--up-text);
+}
+.dp-checks .bad {
+  color: var(--down-text);
+}
+.dp-touches {
+  margin: 0;
+  color: var(--muted);
+}
+.dp-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.jr-activity-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.jr-activity-table :is(th, td) {
+  padding: 6px 8px;
+  border-top: 1px solid var(--calm-hair, var(--line));
+  text-align: left;
+}
+.jr-activity-table tr:is(.act-refused, .act-cancelled, .act-failed) td:last-child {
+  color: var(--muted);
+}

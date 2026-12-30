@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Drawing } from '../chart/drawings';
 import type { MarketRef } from '../data/quotes';
 import { allIndicators, defaultColors, defaultParams, getIndicator } from '../indicators/library';
-import { ACTIONS, ACTION_NAMES, canUndo, portfolioFromArgs, checkParams, confirmationFor, needsConfirmation, parseTimeframe, resetUndo, runAction, searchIndicators, undoActions, type ActionEnv, type ActionState } from './actions';
+import { ACTIONS, ACTION_NAMES, canUndo, portfolioFromArgs, checkParams, confirmationFor, kindOf, needsConfirmation, previewFor, parseTimeframe, resetUndo, runAction, searchIndicators, undoActions, type ActionEnv, type ActionState } from './actions';
 
 function fakeEnv() {
   let uid = 0;
@@ -235,5 +235,47 @@ describe('create_portfolio', () => {
     expect(() => portfolioFromArgs({ name: 'x', holdings: [] })).toThrow();
     expect(() => portfolioFromArgs({ name: 'x', holdings: [{ symbol: 'drop table' }] })).toThrow();
     expect(() => portfolioFromArgs({ name: 'x', holdings: [{ symbol: 'SPY' }, { symbol: 'spy' }] })).toThrow();
+  });
+});
+
+describe('action kinds and saved-change previews (owner, 2026-12-30)', () => {
+  it('sorts every action into read, view or mutate', () => {
+    expect(kindOf('find_indicators')).toBe('read');
+    expect(kindOf('list_chart_indicators')).toBe('read');
+    expect(kindOf('add_indicator')).toBe('view');
+    expect(kindOf('open_chart')).toBe('view');
+    for (const name of ['create_portfolio', 'create_alert', 'remove_from_watchlist']) expect(kindOf(name)).toBe('mutate');
+    expect(kindOf('place_order')).toBe('mutate'); // unknown names would always be asked about (and never run)
+    for (const name of ACTION_NAMES) expect(['read', 'view', 'mutate']).toContain(kindOf(name));
+  });
+
+  it('every saved change has a preview and always asks first', () => {
+    for (const name of ACTION_NAMES.filter((n) => kindOf(n) === 'mutate')) {
+      expect(ACTIONS[name].preview, name).toBeTypeOf('function');
+      expect(needsConfirmation(name), name).toBe(true);
+    }
+  });
+
+  it('a model portfolio preview shows each weight, the total and that nothing is bought', () => {
+    const { env } = fakeEnv();
+    const p = previewFor(env, 'create_portfolio', { name: 'Growth', holdings: [{ symbol: 'VTI', weight: 60 }, { symbol: 'BND', weight: 40 }] })!;
+    expect(p.title).toBe('New model portfolio "Growth"');
+    expect(p.rows.map((r) => [r.label, r.after])).toEqual([['VTI', '60%'], ['BND', '40%']]);
+    expect(p.checks.every((c) => c.ok)).toBe(true);
+    expect(p.checks.map((c) => c.text).join(' ')).toMatch(/nothing is bought/);
+    expect(p.touches.join(' ')).toMatch(/real accounts are not changed/);
+    expect(confirmationFor(env, 'create_portfolio', { name: 'Growth', holdings: ['VTI'] })).toBe('New model portfolio "Growth"?');
+  });
+
+  it('arguments that could not run give no preview (and the action then fails on its own checks)', () => {
+    const { env } = fakeEnv();
+    expect(previewFor(env, 'create_portfolio', { holdings: [] })).toBeNull();
+    expect(previewFor(env, 'add_indicator', { id: 'rsi' })).toBeNull(); // a view action has no card
+  });
+
+  it('removing a symbol that is not on the watchlist shows a failed check', () => {
+    const { env } = fakeEnv();
+    const p = previewFor(env, 'remove_from_watchlist', { symbol: 'ZZZZ' })!;
+    expect(p.checks[0].ok).toBe(false);
   });
 });
