@@ -218,6 +218,7 @@ const actionEnv = createActionEnv({
   navigate: (route) => (location.hash = `#${route}`),
   currentRoute: routeKey,
   routes: ROUTES,
+  showAccount: (id) => openPageWith('account', 'open', id),
 });
 /** This tab's id: the pop-out AI window sends its actions to the main tab the owner focused last (src/ai/tabs.ts). */
 const tabId = Math.random().toString(36).slice(2, 10);

@@ -50,6 +50,12 @@ export interface ActionEnv {
   theme(): 'dark' | 'light';
   setTheme(name: 'dark' | 'light'): void;
   openSettings(section?: string): void;
+  /** Your own accounts (Account page): id and name. Optional: older wiring lacks it. */
+  accounts?(): Promise<{ id: string; name: string }[]>;
+  /** The account the Account page shows ('all' = combined). */
+  currentAccount?(): string;
+  /** Shows one account (or 'all') on the Account page. */
+  showAccount?(id: string): void;
   /** Saves a new portfolio (Portfolios page) and returns its id; deletes one (Undo). Optional: older wiring lacks it. */
   savePortfolio?(p: TestPortfolio): Promise<string>;
   deletePortfolio?(id: string): Promise<void>;
@@ -114,6 +120,25 @@ export function portfolioFromArgs(args: Record<string, unknown>): { portfolio: T
 }
 
 export class ActionError extends Error {}
+
+/** The account a phrase means: "all"/"combined", an exact name, a name containing every word ("roth" ->
+ * "Webull Roth IRA ••1234"), or the last digits of the number. Pure; tested. */
+export function pickAccount(want: string, list: { id: string; name: string }[]): { id: string; name: string } | null {
+  const w = want.trim().toLowerCase();
+  if (!w) return null;
+  if (/^(all|combined|every|everything|all accounts)$/.test(w)) return { id: 'all', name: 'All accounts' };
+  const exact = list.find((a) => a.name.toLowerCase() === w || a.id === want);
+  if (exact) return exact;
+  const words = w.split(/\s+/).filter(Boolean);
+  const hits = list.filter((a) => words.every((x) => a.name.toLowerCase().includes(x)));
+  if (hits.length === 1) return hits[0];
+  const digits = w.replace(/\D/g, '');
+  if (digits.length >= 2) {
+    const byNumber = list.filter((a) => a.name.replace(/\D/g, '').endsWith(digits));
+    if (byNumber.length === 1) return byNumber[0];
+  }
+  return null;
+}
 
 type Args = Record<string, unknown>;
 
@@ -647,6 +672,23 @@ export const ACTIONS: Record<string, ActionSpec> = {
       const section = str(args, 'section', false);
       env.openSettings(section || undefined);
       return { message: `Opened Settings${section ? ` (${section})` : ''}` };
+    },
+  },
+
+  show_account: {
+    async run(env, args) {
+      if (!env.accounts || !env.showAccount) throw new ActionError('Switching accounts needs the Account page.');
+      const want = str(args, 'account').trim();
+      const list = await env.accounts();
+      const target = pickAccount(want, list);
+      if (!target) throw new ActionError(`No account matches "${want}". Your accounts: ${list.map((a) => a.name).join(', ') || 'none yet'}.`);
+      const before = env.currentAccount?.() ?? 'all';
+      env.showAccount(target.id);
+      return {
+        message: target.id === 'all' ? 'Showing all your accounts combined' : `Showing ${target.name} on its own`,
+        data: { account: target },
+        undo: () => env.showAccount!(before),
+      };
     },
   },
 

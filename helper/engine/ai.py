@@ -229,6 +229,15 @@ TOOLS = [
         'input_schema': {'type': 'object', 'properties': {'symbol': {'type': 'string'}, 'start': {'type': 'string'}, 'end': {'type': 'string'}}},
     },
     {
+        'name': 'get_my_performance',
+        'description': ("How the owner's own invested holdings have done, worked out by the platform's tested maths "
+                        "(engine/performance.py): time-weighted and money-weighted return, largest fall, dollar gain, "
+                        "dividends, money put in and taken out, the best and worst contributors, and SPY over the same "
+                        "days. Optional account: a name or part of it ('roth'); default every account. Quote these "
+                        "figures exactly with their period and sources; never compute or estimate returns yourself."),
+        'input_schema': {'type': 'object', 'properties': {'account': {'type': 'string'}}},
+    },
+    {
         'name': 'ui_action',
         'description': 'Do something in the platform window: open_chart (symbol, optional timeframe like 5m/1h/1D), open_page (page: home, chart, multi, invest, futures, flow, research, macro, portfolio, clients, backtest, calendar, scripts, journal), add_indicator (indicator name, e.g. "RSI" or "VWAP bands"), or create_alert (symbol, price, direction above/below, optional note).',
         'input_schema': {'type': 'object', 'properties': {
@@ -426,6 +435,11 @@ UI_TOOLS = [
         'input_schema': {'type': 'object', 'properties': {'theme': {'type': 'string', 'enum': ['dark', 'light']}}, 'required': ['theme']},
     },
     {
+        'name': 'show_account',
+        'description': "Show one of the owner's accounts on its own on the Account page (a name or part of it, e.g. 'roth', 'margin', or the last digits), or 'all' for every account combined. Changes only the view; Undo goes back.",
+        'input_schema': {'type': 'object', 'properties': {'account': {'type': 'string'}}, 'required': ['account']},
+    },
+    {
         'name': 'create_portfolio',
         'description': ('Build and save a model (test) portfolio on the Portfolios page, then open it there. It is a model '
                         'only: nothing is bought or ordered. Holdings: tickers with optional weights in percent (missing '
@@ -448,7 +462,8 @@ UI_TOOLS = [
 ]
 UI_TOOL_NAMES = {t['name'] for t in UI_TOOLS}
 #: The owner always confirms these in the browser, whatever the model was told (text on a page can't slip them in).
-UI_CONFIRM = {'remove_from_watchlist', 'clear_indicators'}
+# saved changes (mutate in src/ai/actions.ts) are always confirmed, with a before/after card in the page
+UI_CONFIRM = {'remove_from_watchlist', 'clear_indicators', 'create_portfolio', 'create_alert'}
 #: Seconds the browser has to carry out one action (clear_indicators waits for the owner to confirm).
 UI_ACTION_TIMEOUT = 60
 
@@ -477,7 +492,7 @@ TOOL_LABELS = {
     'get_positioning': 'Checking positioning', 'get_private_fund': 'Reading the fund\'s SEC filings',
     'search_private_funds': 'Searching private funds', 'get_bond_market': 'Checking the bond market', 'get_my_alternatives': 'Looking at your alternatives', 'list_portfolios': 'Looking at your portfolios', 'save_portfolio': 'Saving the portfolio',
     'analyze_portfolio': 'Analysing the portfolio', 'optimize_portfolio': 'Optimising weights', 'list_clients': 'Looking at your clients',
-    'save_client': 'Saving the client', 'world_macro': 'Checking the world economy', 'predictions': 'Reading prediction-market odds', 'get_my_journal': 'Reading your trading journal', 'game_solve_normal': 'Solving the game', 'game_solve_tree': 'Solving the game tree', 'game_repeated': 'Checking the repeated game',
+    'save_client': 'Saving the client', 'world_macro': 'Checking the world economy', 'predictions': 'Reading prediction-market odds', 'get_my_journal': 'Reading your trading journal', 'get_my_performance': 'Working out how your accounts have done', 'show_account': 'Switching the account shown', 'game_solve_normal': 'Solving the game', 'game_solve_tree': 'Solving the game tree', 'game_repeated': 'Checking the repeated game',
     'game_shapley': 'Computing the Shapley value', 'game_bargain': 'Solving the bargaining problem', 'ui_action': 'Updating the platform', 'web_search': 'Searching the web',
 }
 
@@ -874,6 +889,25 @@ async def t_get_my_journal(ctx, args, actions):
     return journal.journal_for_ai(args.get('start') or None, args.get('end') or None, args.get('symbol') or None)
 
 
+async def t_get_my_performance(ctx, args, actions):
+    from . import performance
+    accounts = performance.own_accounts()
+    want = str(args.get('account') or '').strip().lower()
+    if want and want not in ('all', 'combined'):
+        words = want.split()
+        accounts = [a for a in accounts if all(w in a[1].lower() for w in words)]
+        if not accounts:
+            raise EngineError(f'No account matches "{want}"')
+    if not accounts:
+        return {'empty': True, 'why': 'No accounts yet: sync your broker or import a statement on the Account page.'}
+    reply = await performance.account(ctx, {'portfolios': [a[0] for a in accounts[:20]]})
+    reply = {k: v for k, v in reply.items() if k not in ('line',)}
+    if 'benchmark' in reply:
+        reply['benchmark'] = {k: v for k, v in reply['benchmark'].items() if k != 'line'}
+    reply['accounts'] = [a[1] for a in accounts[:20]]
+    return reply
+
+
 async def t_ui_action(ctx, args, actions):
     action = args.get('action')
     if action not in ('open_chart', 'open_page', 'add_indicator', 'create_alert'):
@@ -910,7 +944,7 @@ TOOL_FUNCS = {
     'get_positioning': t_get_positioning, 'get_private_fund': t_get_private_fund, 'search_private_funds': t_search_private_funds,
     'get_bond_market': t_get_bond_market, 'get_my_alternatives': t_get_my_alternatives, 'list_portfolios': t_list_portfolios, 'save_portfolio': t_save_portfolio,
     'analyze_portfolio': t_analyze_portfolio, 'optimize_portfolio': t_optimize_portfolio, 'list_clients': t_list_clients,
-    'save_client': t_save_client, 'world_macro': t_world_macro, 'predictions': t_predictions, 'get_my_journal': t_get_my_journal, 'ui_action': t_ui_action,
+    'save_client': t_save_client, 'world_macro': t_world_macro, 'predictions': t_predictions, 'get_my_journal': t_get_my_journal, 'get_my_performance': t_get_my_performance, 'ui_action': t_ui_action,
     **{name: _game_tool(name) for name in GAME_REQUESTS},
 }
 

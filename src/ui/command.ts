@@ -7,7 +7,7 @@
  * The top half is pure (parsing, ranking, shortcut dispatch, recents) and tested in command.test.ts.
  */
 import { journalSymbols } from '../journal/links';
-import { prefillAssistant } from '../ai/hub';
+import { openAssistant, prefillAssistant } from '../ai/hub';
 import { guessMarket, type MarketRef } from '../data/quotes';
 import { engineRequest, helper } from '../data/schwab';
 import { listDocs } from '../data/store';
@@ -250,6 +250,12 @@ const LIMIT = { symbols: 8, other: 6 };
  * function code (so "FA" means Financials, not FANG), then ticker prefixes, code prefixes, and fuzzy name matches.
  * Empty input: recent commands, then the function codes.
  */
+/** Three or more words, or a question: a request in plain English rather than a ticker, code or page (pure; tested). */
+export function looksLikeRequest(input: string): boolean {
+  const t = input.trim();
+  return t.length >= 8 && (t.split(/\s+/).length >= 3 || t.endsWith('?'));
+}
+
 export function buildResults(input: string, src: Sources, recents: RecentEntry[] = []): ResultGroup[] {
   const p = parseCommand(input);
   const q = p.text;
@@ -358,6 +364,12 @@ export function buildResults(input: string, src: Sources, recents: RecentEntry[]
   if (!groups.some((g) => g.label === 'Clients')) fuzzyGroup('Clients', src.clients.map((c) => ({ id: `cl:${c.id}`, title: c.name, subtitle: 'Client', keywords: 'client report' })));
   fuzzyGroup('Actions', src.actions);
 
+  // a plain-English request ("show my roth only", "add a 50-day average to NVDA"): hand it to the AI assistant, which
+  // does it on screen (saved changes show a before/after card first). Last when something else matches, first when not.
+  if (looksLikeRequest(input)) {
+    const text = input.trim();
+    groups.push({ label: 'Ask the AI', items: [{ id: `ask:${text}`, title: `Ask the AI: “${text}”`, subtitle: 'It can do it for you on screen; saved changes ask you first', hint: 'AI', complete: text, score: groups.length ? 1 : 1000 }] });
+  }
   return groups.sort((a, b) => b.items[0].score - a.items[0].score);
 }
 
@@ -737,6 +749,7 @@ export async function runId(id: string) {
     runCode(arg.slice(cut + 1), arg.slice(0, cut));
   } else if (kind === 'pf') d.openPage('portfolio', 'open', arg);
   else if (kind === 'ac') d.openPage('account', 'open', arg);
+  else if (kind === 'ask') openAssistant(arg);
   else if (kind === 'cl') d.openPage('clients', 'open', arg);
   else if (kind === 'pr') {
     const cut = arg.indexOf(':');

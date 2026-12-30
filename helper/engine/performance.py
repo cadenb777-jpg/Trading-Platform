@@ -235,6 +235,17 @@ def logs_of(portfolios):
     return out
 
 
+def own_accounts():
+    """The owner's own account portfolios as (id, name): marked as theirs, or synced from a broker (unset 'mine'),
+    in shares mode. The same rule as the browser's myPortfolios (src/portfolio/account.ts)."""
+    out = []
+    for p in store.list_docs('portfolios'):
+        mine = p.get('mine') if p.get('mine') is not None else bool(p.get('webullAccount'))
+        if mine and (p.get('mode') or 'weight') != 'weight':
+            out.append((str(p['id']), str(p.get('name') or '')))
+    return out
+
+
 @handler('performance.account')
 async def account(ctx, msg):
     from . import invest  # loaded with the engine
