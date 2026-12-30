@@ -157,7 +157,9 @@ def rebuild(logs, closes, dividends, days):
                 continue
             if i and had is not None:
                 gain[s] += prev_shares[s] * (p - had)
-            change = held - prev_shares[s]
+            # first price for shares already held (closes start later than the log): those shares come in at this
+            # close as money in, never as a gain
+            change = held - (prev_shares[s] if had is not None else 0.0)
             f += change * p
             cash = dividends.get(s, {}).get(day, 0.0) * prev_shares[s]
             d += cash

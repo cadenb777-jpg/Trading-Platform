@@ -46,7 +46,14 @@ class Storage(unittest.TestCase):
         self.tmp.cleanup()
 
     def test_the_page_cannot_write_or_delete_the_log_directly(self):
+        import asyncio
         self.assertIn('audit', store.ENGINE_ONLY)
+        saved = asyncio.run(audit.add(None, {'entry': {'action': 'x'}}))
+        with self.assertRaises(EngineError):
+            asyncio.run(store._delete(None, {'collection': 'audit', 'docId': saved['id']}))
+        with self.assertRaises(EngineError):
+            asyncio.run(store._save(None, {'collection': 'audit', 'doc': {'action': 'forged'}}))
+        self.assertEqual(len(store.list_docs('audit')), 1)
 
     def test_only_the_newest_entries_are_kept(self):
         import asyncio

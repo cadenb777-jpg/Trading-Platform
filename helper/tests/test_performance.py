@@ -101,6 +101,15 @@ class Rebuild(unittest.TestCase):
         self.assertIsNone(out['twrYearly'])  # under a year: not annualised
         self.assertFalse(out['mwrIsYearly'])
 
+    def test_a_holding_priced_only_later_comes_in_as_money_not_gain(self):
+        logs = {'A': [{'date': '2025-01-02', 'shares': 10}], 'B': [{'date': '2025-01-02', 'shares': 4}]}
+        closes = {'A': {'2025-01-02': 10.0, '2025-01-03': 10.0, '2025-01-06': 10.0}, 'B': {'2025-01-06': 50.0}}
+        b = p.rebuild(logs, closes, {}, self.days)
+        self.assertEqual(b['flows'], [0.0, 0.0, 200.0])  # B's 4 shares at 50 counted as money in
+        self.assertEqual(b['gain']['B'], 0.0)
+        total, _ = p.twr(b['values'], b['flows'])
+        self.assertAlmostEqual(total, 0.0)  # nothing moved, so no return
+
     def test_nothing_to_report_without_value(self):
         b = p.rebuild({'A': [{'date': '2026-01-01', 'shares': 1}]}, self.closes, {}, self.days)
         self.assertIsNone(p.summarise(self.days, b))

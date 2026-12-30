@@ -314,3 +314,12 @@ describe('show_account (switch the Account page)', () => {
     expect((await runAction(env, 'show_account', { account: 'margin' })).message).toMatch(/No account matches "margin". Your accounts: Webull Cash/);
   });
 });
+
+describe('big model portfolios', () => {
+  it('30 equal weights (each 3.33%) still pass the 100% check', () => {
+    const { env } = fakeEnv();
+    const holdings = Array.from({ length: 30 }, (_, i) => ({ symbol: `S${String.fromCharCode(65 + (i % 26))}${i}` }));
+    const p = previewFor(env, 'create_portfolio', { name: 'Thirty', holdings })!;
+    expect(p.checks[0]).toEqual({ ok: true, text: 'Weights add up to 100%' });
+  });
+});

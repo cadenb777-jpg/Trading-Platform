@@ -696,13 +696,15 @@ export const ACTIONS: Record<string, ActionSpec> = {
     kind: 'mutate',
     preview: (_env, args) => {
       const { portfolio, scaled } = portfolioFromArgs(args);
+      // each weight is shown rounded to 2 decimals; the check allows that rounding (half a cent per holding)
       const sum = portfolio.holdings.reduce((a, x) => a + x.weight, 0);
+      const slack = 0.005 * portfolio.holdings.length + 1e-9;
       const money = (v: number) => '$' + v.toLocaleString();
       return {
         title: `New model portfolio "${portfolio.name}"`,
         rows: portfolio.holdings.map((x) => ({ label: x.symbol, before: '—', after: `${x.weight}%` + (x.amount != null ? ` (${money(x.amount)})` : '') })),
         checks: [
-          { ok: Math.abs(sum - 100) < 0.05, text: `Weights add up to ${Math.round(sum * 100) / 100}%` + (scaled ? ' (scaled from what was asked)' : '') },
+          { ok: Math.abs(sum - 100) <= slack, text: `Weights add up to ${Math.abs(sum - 100) <= slack ? 100 : Math.round(sum * 100) / 100}%` + (scaled ? ' (scaled from what was asked)' : '') },
           { ok: true, text: `Benchmark ${portfolio.benchmark}, rebalanced ${portfolio.rebalance === 'none' ? 'never' : portfolio.rebalance}` },
           { ok: true, text: 'A model only: nothing is bought or sold' },
         ],

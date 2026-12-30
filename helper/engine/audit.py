@@ -18,6 +18,7 @@ MAX_TEXT = 500
 
 store.COLLECTIONS.add('audit')
 store.ENGINE_ONLY.add('audit')
+store.APPEND_ONLY.add('audit')
 
 
 def clean_entry(raw, now=None):

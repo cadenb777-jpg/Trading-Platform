@@ -30,10 +30,13 @@ const isPlainLine = (el: Element) => el.childElementCount === 0 && (el.textConte
 
 function quiet(el: Element) {
   if (el.classList.contains('ap-offline') || !isOfflineText(el.textContent)) return;
-  const full = el.textContent ?? '';
+  // only the message's own text is shortened: buttons inside the box (Retry) stay where they are
+  const texts = [...el.childNodes].filter((n): n is Text => n.nodeType === Node.TEXT_NODE && !!n.textContent?.trim());
+  const full = texts.map((t) => t.textContent ?? '').join('');
+  if (!isOfflineText(full)) return;
   el.classList.add('ap-offline');
-  el.setAttribute('title', full);
-  el.textContent = quietText(full);
+  el.setAttribute('title', full.trim());
+  texts.forEach((t, i) => (t.textContent = i === 0 ? `${quietText(full.trim())} ` : ''));
 }
 
 /** Watches `root` and turns every offline error box in it into a quiet line. Returns a stop function. */
