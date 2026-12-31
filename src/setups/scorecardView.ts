@@ -9,12 +9,12 @@ import { h } from '../ui/dom';
 import { THEME } from '../ui/theme';
 import { fmtR, fmtWin, scorecardSentence, simSentence, skippedText, stateText, stressSentence, uniqueTimes, type ScorecardReply, type SimReply } from './scorecard';
 
-const ACCOUNT_KEY = 'tp-setups-sim';
+const SIM_PREFS_STORE = 'tp-setups-sim';
 const tierLabel = { A: 'A setups', B: 'B setups', C: 'C setups' } as const;
 
 function readSim(): { account: number; riskPct: number; maxOpen: number } {
   try {
-    const v = JSON.parse(localStorage.getItem(ACCOUNT_KEY) ?? 'null');
+    const v = JSON.parse(localStorage.getItem(SIM_PREFS_STORE) ?? 'null');
     if (v && v.account > 0) return v;
   } catch {
     /* per-viewer convenience only */
@@ -23,7 +23,7 @@ function readSim(): { account: number; riskPct: number; maxOpen: number } {
 }
 function saveSim(v: { account: number; riskPct: number; maxOpen: number }) {
   try {
-    localStorage.setItem(ACCOUNT_KEY, JSON.stringify(v));
+    localStorage.setItem(SIM_PREFS_STORE, JSON.stringify(v));
   } catch {
     /* per-viewer convenience only */
   }
