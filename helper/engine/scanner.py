@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 
 from . import alpaca, flow, lab, positioning, ruletests, sec
 from . import universe as universe_mod
+from . import accountsim, scorecard
 from . import strategies as st
 from . import datahub
 from .core import EngineError, background, handler, market_session
@@ -76,6 +77,75 @@ LAB_STATE_PATH = DATA_DIR / 'lab_survivors.json'
 RULES_PATH = DATA_DIR / 'rule_tests.json'
 RESULT_PATH = DATA_DIR / 'scan_result.json'  # the last finished scan, shown at once after a restart
 _state = {'result': None, 'running': None, 'extra': set(), 'bad': {}}  # bad: symbol -> when Schwab rejected it
+SCORECARD_PATH = DATA_DIR / 'scorecard.json'
+_score = {'book': None, 'stamps': {}}
+#: each time frame's backtest trades with dates (summary['book']) and QQQ closes, for setups.account (memory only)
+_books = {}
+
+
+def _scorecard_book():
+    if _score['book'] is None:
+        try:
+            with open(SCORECARD_PATH) as f:
+                _score['book'] = json.load(f)
+        except (OSError, ValueError):
+            _score['book'] = {}
+    return _score['book']
+
+
+def scorecard_work(records, rows, horizon, daily):
+    """(key, outcome) for each pending record, replayed on that stock's finished bars (runs in the scan worker)."""
+    by_sym = {sym: (done, cot) for sym, done, _live, cot in rows}
+    out = []
+    for rec in records:
+        got = by_sym.get(rec['symbol'])
+        if not got:
+            continue
+        ind = st.prepare(got[0], got[1], horizon, (daily or {}).get(rec['symbol']))
+        out.append((rec['key'], scorecard.outcome(rec, ind)))
+    return out
+
+
+async def _update_scorecard(horizon, setups, rows, daily):
+    """Writes down newly shown setups and replays the pending ones. Never raises: the scorecard must never stop a scan."""
+    try:
+        await _scorecard_step(horizon, setups, rows, daily)
+    except Exception as err:
+        log.info('Scorecard update for %s failed: %s', horizon, err)
+
+
+async def _scorecard_step(horizon, setups, rows, daily):
+    book = _scorecard_book()
+    added = scorecard.record(book, setups)
+    stamp = max((r[1][-1]['time'] for r in rows if r[1]), default=None)
+    changed = 0
+    try:
+        if stamp is not None and _score['stamps'].get(horizon) != stamp:
+            todo = scorecard.pending(book, horizon)
+            if todo:
+                want = {r['symbol'] for r in todo}
+                for key, res in await _offload('scan', 'scorecard_work', todo, [r for r in rows if r[0] in want], horizon, daily):
+                    if key in book and book[key]['outcome'] != res:
+                        book[key]['outcome'] = res
+                        changed += 1
+            _score['stamps'][horizon] = stamp
+    finally:  # new records are saved even when the replay failed
+        if added or changed:
+            await asyncio.to_thread(lab.save_json_atomic, SCORECARD_PATH, book)
+
+
+def account_work(trades, start, risk, max_open):
+    """setups.account's maths (runs in the 'sim' worker process: the 500-run stress test is heavy)."""
+    return accountsim.simulate_account(trades, start, risk, max_open), accountsim.stress(trades, start, risk, max_open)
+
+
+def _marks(trade, bars):
+    """A backtest trade's open result at each bar's close before it ended, in R (no costs yet): [[time, R], ...]."""
+    f = trade['ret'] / trade['r'] if trade['r'] else None  # (entry - stop) / entry, exactly (strategies.simulate)
+    if not f or f <= 0:
+        return []
+    e, d = trade['entry'], trade['dir']
+    return [[bars[j]['time'], round((bars[j]['close'] / e - 1) * d / f, 3)] for j in range(trade['fill'], min(trade['exit'], len(bars)))]
 
 
 class SymbolError(Exception):
@@ -163,7 +233,7 @@ def _pool(name):
 
 
 async def _offload(name, fn_name, *args):
-    """Runs scanner function `fn_name` in worker process `name` ('scan' or 'background'), with the lab's saved
+    """Runs scanner function `fn_name` in worker process `name` ('scan', 'background' or 'sim'), with the lab's saved
     survivors registered there too. Falls back to a thread if the worker can't start or dies."""
     survivors = _lab_state()
     if USE_PROCESSES:
@@ -836,6 +906,9 @@ def build_setup(symbol, key, ind, s, sig, plan, state, trade, ind_now):
         'indicators': {'z': z, 'cot': cot, 'cotView': st.cot_view(cot, d), 'weekly': ind['weekly'][s], 'trendRule': st.TREND,
                        'trendText': st.TREND_RULES.get(st.TREND), 'rsi2': ind['rsi2'][s]},
         'levels': levels_around(ind_now, price),
+        # for the live scorecard (engine/scorecard.py): the signal bar and the plan exactly as the backtest uses it
+        'signalTime': bars[s]['time'], 'signalClose': bars[s]['close'],
+        'planRaw': {k: plan.get(k) for k in scorecard.PLAN_KEYS},
     }
     if trade:
         out['trade'] = {'entry': trade['entry'], 'filled': bar_day(now_bars[trade['fill']]['time']).isoformat(),
@@ -1064,7 +1137,7 @@ def grade(setup, stock, strat, earnings, context=None):
         f"{ps['trades']} backtest trades after costs, adjusted for {fam} tests" if fam else f"{ps['trades']} backtest trades after costs")
     s['stock'] = stock
     s['strategyStats'] = {'side': 'long' if d > 0 else 'short', 'trades': ps['trades'], 'effectiveTrades': ps.get('effectiveTrades'), 'winRate': ps['winRate'],
-                          'profitFactor': ps['profitFactor'], 'expectancy': ps['expectancy'], 'randomEntryP': re.get('p'), 'randomEntryPAdjusted': p_adj}
+                          'profitFactor': ps['profitFactor'], 'expectancy': ps['expectancy'], 'avgR': ps.get('avgR'), 'randomEntryP': re.get('p'), 'randomEntryPAdjusted': p_adj}
 
 
 def compute(rows, strategy_keys, earnings, horizon='swing', family=None, cot_rows=None, swing_pass=None, history_days=None, daily=None):
@@ -1105,7 +1178,20 @@ def compute(rows, strategy_keys, earnings, horizon='swing', family=None, cot_row
                                     'detail': f"{other['strategyName']} says {'BUY' if other['direction'] > 0 else 'SELL'} on this stock: mixed signals, so use a smaller size or wait"})
             (setups if s['tier'] else filtered).append(s)
     tested = sum(1 for r in per_symbol for k, ts in r.get('trades', {}).items() if len(ts) >= 5)
-    summary = {'family': fam, 'edge': study, 'historyDays': history_days, 'stockTests': tested,
+    # every backtest trade of each strategy side with its dates, for "what would this have done to my account"
+    book = {}
+    done_of = {sym: done for sym, done, _live, _cot in rows}
+    for key, strat in stats.items():
+        since = st.STRATEGIES[key].get('since') if key in st.STRATEGIES else None
+        for side, d in (('long', 1), ('short', -1)):
+            if side not in strat['sides']:
+                continue
+            book.setdefault(key, {})[side] = [
+                {'fillTime': t['fillTime'], 'exitTime': t['exitTime'], 'r': round(t['r'], 4), 'ret': round(t['ret'], 6), 'symbol': r['symbol'],
+                 'marks': _marks(t, done_of.get(r['symbol']) or [])}
+                for r in per_symbol for t in r.get('trades', {}).get(key, []) if t['dir'] == d and (since is None or t['time'] > since)
+            ]
+    summary = {'family': fam, 'edge': study, 'historyDays': history_days, 'stockTests': tested, 'book': book,
                'labForward': {k: v['sides'][next(iter(v['sides']))]['stats'] for k, v in stats.items() if v.get('lab')}}
     return summary, stats, setups, filtered
 
@@ -1445,6 +1531,8 @@ async def scan(ctx, news=None, publish=None):
     market = market_trend_by_date(histories['QQQ']) if 'QQQ' in histories else {}
     regimes = st.market_regimes(histories['QQQ']) if 'QQQ' in histories else {}
     daily_done = {sym: [{'time': b['time'], 'close': b['close']} for b in split_bars(histories[sym], None)[0][-1100:]] for sym in symbols if sym in histories}
+    if 'QQQ' in histories:
+        _books['qqq'] = [[b['time'], b['close']] for b in split_bars(histories['QQQ'], None)[0]]
 
     def assemble():
         swing = horizons.get('swing') or {}
@@ -1485,6 +1573,11 @@ async def scan(ctx, news=None, publish=None):
         for s in setups:
             s['day'], s['week'] = moves.get(s['symbol'], (None, None))
         setups.sort(key=lambda s: (tier_rank[s['tier']], s['status'] == 'forming', -s['score']))
+        # the live scorecard: write down every newly shown setup, and replay the open ones on each new finished bar
+        _books[horizon] = {'book': summary.get('book') or {}, 'names': {k: v['name'] for k, v in stats.items()}, 'updated': time.time()}
+        await _update_scorecard(horizon, setups, rows, daily)
+        for s in setups:
+            s.pop('planRaw', None)
         await _enrich(ctx, pctx, horizon, setups, rows, session, news, keys)
         # Per-stock random-walk p-values get Benjamini-Hochberg q-values over every stock x strategy tested.
         tested = [s for s in setups if s.get('randomWalk') and 'p' in s['randomWalk']]
@@ -1614,6 +1707,41 @@ def _load_saved_result():
 
 
 FIRST_WAIT = 2  # seconds the very first request waits for any result before replying "still loading"
+
+
+@handler('setups.scorecard')
+async def scorecard_reply(ctx, msg):
+    """The live scorecard: every setup shown since recording began, what happened, by grade and strategy."""
+    book = _scorecard_book()
+    horizon = msg.get('horizon') if msg.get('horizon') in st.HORIZONS else None
+    recs = sorted((r for r in book.values() if horizon is None or r['horizon'] == horizon), key=lambda r: -r['shownAt'])
+    return {'summary': scorecard.summary(book, horizon), 'recent': recs[:150], 'horizon': horizon}
+
+
+@handler('setups.account')
+async def account_reply(ctx, msg):
+    """A strategy side's backtest trades replayed through one account of your size (engine/accountsim.py)."""
+    horizon = msg.get('horizon') if msg.get('horizon') in st.HORIZONS else 'swing'
+    got = _books.get(horizon)
+    if not got:
+        raise EngineError('The first scan of this time frame is still running: try again in a few minutes.')
+    key, side = str(msg.get('strategy') or ''), 'short' if msg.get('side') == 'short' else 'long'
+    trades = (got['book'].get(key) or {}).get(side)
+    if not trades:
+        raise EngineError('No backtest trades for that strategy and side yet.')
+    try:
+        start = float(msg.get('account') or 10000)
+        risk = float(msg.get('riskPct') or 0.5) / 100
+        max_open = int(msg.get('maxOpen') or 5)
+    except (TypeError, ValueError):
+        raise EngineError('Account, risk and open trades must be numbers')
+    if not (100 <= start <= 1e9 and 0.0005 <= risk <= 0.05 and 1 <= max_open <= 50):
+        raise EngineError('Use an account of $100 or more, risk of 0.05% to 5% a trade and 1 to 50 open trades')
+    sim, stress = await _offload('sim', 'account_work', trades, start, risk, max_open)
+    qqq = accountsim.hold(_books.get('qqq') or [], sim['from'], sim['to'], start) if sim['from'] else None
+    return {'horizon': horizon, 'strategy': key, 'name': got['names'].get(key, key), 'side': side, 'trades': len(trades),
+            'account': start, 'riskPct': risk * 100, 'maxOpen': max_open, 'result': sim, 'stress': stress, 'qqq': qqq,
+            'asOf': got['updated'], 'sources': ['Schwab daily, hourly or weekly bars', 'the scanner\u2019s backtest after costs']}
 
 
 @handler('scanner.results')

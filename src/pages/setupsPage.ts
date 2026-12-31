@@ -6,6 +6,7 @@
  * follow the live price and alert when it is time to enter (or too late to chase). With helper 32+ the entry alerts
  * also run in the helper (engine/alerts.py), so they reach the phone with this tab closed.
  */
+import { accountSimPanel, scorecardPanel } from '../setups/scorecardView';
 import { CandlestickSeries, ColorType, LineStyle, createChart, type IChartApi, type ISeriesApi } from 'lightweight-charts';
 import { subscribeQuote } from '../data/quotes';
 import { engineRequest, helper, journalReady, schwab } from '../data/schwab';
@@ -232,7 +233,30 @@ export function createSetupsPage(onOpenChart: (ref: MarketRef) => void) {
     render();
   }
   const alertLog = h('div', { class: 'sp-alerts' });
-  frame.body.replaceChildren(status, today, filters, h('div', { class: 'sp-main' }, h('div', { class: 'sp-left' }, list, alertLog), detail), evidence, research, howTo);
+  /** The live scorecard and the account simulation (src/setups/scorecardView.ts). Both are rebuilt only when the time
+   * frame, its strategies or the helper change; a new scan only re-reads the scorecard in place, so a simulation you ran
+   * and an open Details fold stay put. */
+  const proof = h('div', { class: 'sp-proof' });
+  let proofFor = '';
+  let scoreFor = '';
+  let score: ReturnType<typeof scorecardPanel> | null = null;
+  function renderProof(hr: HorizonResult | undefined) {
+    const strategies = hr && !hr.error
+      ? (Object.keys(hr.strategies) as StrategyKey[]).filter((k) => !hr.strategies[k].lab).map((k) => ({ key: k, name: hr.strategies[k].short ?? hr.strategies[k].name, sides: Object.keys(hr.strategies[k].sides ?? {}) as ('long' | 'short')[] }))
+      : [];
+    const key = `${prefs.horizon}|${helper.version ?? ''}|${strategies.map((s) => `${s.key}:${s.name}:${s.sides.join('/')}`).join(',')}`;
+    const scan = String(hr?.updated ?? '');
+    if (key !== proofFor) {
+      proofFor = key;
+      scoreFor = scan;
+      score = scorecardPanel(prefs.horizon);
+      proof.replaceChildren(score.el, accountSimPanel(prefs.horizon, strategies));
+    } else if (scan !== scoreFor) {
+      scoreFor = scan;
+      score?.refresh();
+    }
+  }
+  frame.body.replaceChildren(status, today, proof, filters, h('div', { class: 'sp-main' }, h('div', { class: 'sp-left' }, list, alertLog), detail), evidence, research, howTo);
 
   function setPref<K extends keyof typeof prefs>(k: K, v: (typeof prefs)[K]) {
     prefs[k] = v;
@@ -295,6 +319,7 @@ export function createSetupsPage(onOpenChart: (ref: MarketRef) => void) {
       h('span', { title: (data as { universe?: string }).universe ?? '' }, hr ? `${hr.scanned != null ? `${hr.scanned} stocks` : 'Scan'}${hr.updated ? ` · scanned ${timeAgo(hr.updated)}` : ''}` : 'this time frame is still loading…', data.stale ? h('b', { class: 'warn' }, ' · saved scan, refreshing…') : data.scanning ? ' · scanning now…' : data.nextScan ? ` · next scan in ${Math.max(1, Math.round((data.nextScan - Date.now() / 1000) / 60))} min` : '', data.error ? h('span', { class: 'down' }, ` · last scan failed: ${data.error}`) : ''),
     );
     renderToday(hr);
+    renderProof(hr);
     renderEvidence(hr);
     researchBody.replaceChildren(...(hr && !hr.error ? [labPanel(hr), rulesPanel(hr)] : []));
     renderFilters();

@@ -14,7 +14,7 @@ const CONNECT_TIMEOUT_MS = 10000;
 const REQUEST_TIMEOUT_MS = 30000;
 
 /** The newest helper version. Must match HELPER_VERSION in helper/schwab_helper.py. */
-export const LATEST_HELPER_VERSION = 108;
+export const LATEST_HELPER_VERSION = 109;
 /** Markets > Economic data: FRED search, categories and series details (engine/fredexplorer.py). */
 export const FRED_EXPLORER_HELPER_VERSION = 106;
 /** Macro → Jobs market: taxes withheld from pay, from the Daily Treasury Statement (engine/taxdesk.py). */
@@ -25,6 +25,9 @@ export const SCHWAB_LOGIN_HELPER_VERSION = 47;
 /** The assistant's activity log (audit.add / audit.list) needs at least this version; older helpers keep it in this tab only. */
 export const AUDIT_HELPER_VERSION = 108;
 export const auditReady = () => !helper.tooOld && (helper.version ?? 0) >= AUDIT_HELPER_VERSION;
+/** Setups: the live scorecard and "your account, simulated" (setups.scorecard / setups.account). */
+export const SCORECARD_HELPER_VERSION = 109;
+export const scorecardReady = () => !helper.tooOld && (helper.version ?? 0) >= SCORECARD_HELPER_VERSION;
 /** Account → Performance (performance.account: time- and money-weighted returns from your holdings history). */
 export const PERFORMANCE_HELPER_VERSION = 108;
 export const performanceReady = () => !helper.tooOld && (helper.version ?? 0) >= PERFORMANCE_HELPER_VERSION;
