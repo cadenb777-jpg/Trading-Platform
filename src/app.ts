@@ -621,9 +621,11 @@ if (isAiWindow) {
   document.querySelector('#app')!.append(
     h('a', { class: 'skip-link', href: '#content', onclick: (e: Event) => (e.preventDefault(), focusPageHeading()) }, 'Skip to content'),
     rail,
-    h('main', { class: 'app-main', id: 'content', tabindex: -1 }, top, updateBanner, offlineNotice(), schwabLoginNotice(), views, createStatusBar({ openHealth: (a) => openDataHealth(a), openSettings: (s) => void openSettings(s) })),
+    h('main', { class: 'app-main', id: 'content', tabindex: -1 }, top, updateBanner, schwabLoginNotice(), views, createStatusBar({ openHealth: (a) => openDataHealth(a), openSettings: (s) => void openSettings(s) })),
     drawer,
   );
+  // one notice under the top bar while the helper isn't running (src/ui/offline.ts)
+  updateBanner.after(offlineNotice());
   helper.onAvailability(showUpdateBanner);
   helper.onUpdateChange(showUpdateBanner);
   helper.onAvailability(noteNewVersion);
