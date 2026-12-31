@@ -6,6 +6,7 @@
  * Maths: src/journal/stats.ts; broker formats: src/journal/importers.ts; helper: helper/engine/journal.py.
  * The journal never places orders; the AI coach only reads the owner's journal and shows its cost first.
  */
+import { activityView } from '../journal/activityView';
 import { CandlestickSeries, ColorType, LineStyle, createChart, createSeriesMarkers, type IChartApi } from 'lightweight-charts';
 import { renderMarkdown } from '../ai/markdown';
 import { continueInAssistant } from '../ai/hub';
@@ -63,8 +64,8 @@ function openPicture(src: string, alt: string) {
   w.document.body.append(pic);
 }
 
-type View = 'dashboard' | 'trades' | 'daily' | 'playbooks' | 'reports' | 'import';
-const VIEWS: [View, string][] = [['dashboard', 'Dashboard'], ['trades', 'Trades'], ['daily', 'Daily'], ['playbooks', 'Playbooks'], ['reports', 'Reports'], ['import', 'Import']];
+type View = 'dashboard' | 'trades' | 'daily' | 'playbooks' | 'reports' | 'import' | 'activity';
+const VIEWS: [View, string][] = [['dashboard', 'Dashboard'], ['trades', 'Trades'], ['daily', 'Daily'], ['playbooks', 'Playbooks'], ['reports', 'Reports'], ['import', 'Import'], ['activity', 'Activity']];
 const FILTER_KEY = 'tp-journal-filters';
 const EMOTIONS = ['Calm', 'Confident', 'Focused', 'Patient', 'Anxious', 'Fearful', 'FOMO', 'Greedy', 'Impatient', 'Frustrated', 'Revenge', 'Bored', 'Tired'];
 const MISTAKES = ['Chased entry', 'No stop', 'Moved stop', 'Oversized', 'Exited early', 'Held loser too long', 'Ignored plan', 'Overtraded', 'Traded news'];
@@ -145,6 +146,8 @@ export function createJournalPage(openChart: (ref: MarketRef) => void) {
   let charts: { remove(): void }[] = [];
   /** The last Webull import's result, shown on the Import view. */
   let lastWebull: (Node | string)[] = [];
+  /** Stops the Activity view's live updates when another view is drawn. */
+  let stopActivity: (() => void) | null = null;
 
   const tabs = h('div', { class: 'tabs', role: 'tablist', 'aria-label': 'Journal views' });
   const frame = pageFrame('Journal', 'Your own trades, from Webull, broker exports or typed in: what works, what doesn’t, and why.', [tabs]);
@@ -238,6 +241,15 @@ export function createJournalPage(openChart: (ref: MarketRef) => void) {
     for (const c of charts) c.remove();
     charts = [];
     drawTabs();
+    stopActivity?.();
+    stopActivity = null;
+    // the assistant's activity log works with any helper (or none): this tab's entries are always there
+    if (view === 'activity') {
+      filterBar.hidden = true;
+      const a = activityView();
+      stopActivity = a.stop;
+      return body.replaceChildren(a.el);
+    }
     if (!helper.isConnected && !loaded) return body.replaceChildren(h('div', { class: 'empty-state' }, 'Start the helper on your computer: the journal is kept there (never in the browser).'));
     if (helper.version == null) return body.replaceChildren(h('div', { class: 'muted pad' }, 'Connecting to the helper…'));
     if (!journalReady()) {
@@ -250,7 +262,7 @@ export function createJournalPage(openChart: (ref: MarketRef) => void) {
     if (loadError) return body.replaceChildren(h('div', { class: 'ap-error' }, loadError));
     drawFilters();
     if (!trades.length && view !== 'import' && view !== 'daily' && view !== 'playbooks') return body.replaceChildren(firstRun());
-    ({ dashboard: drawDashboard, trades: drawTrades, daily: drawDaily, playbooks: drawPlaybooks, reports: drawReports, import: drawImport })[view]();
+    ({ dashboard: drawDashboard, trades: drawTrades, daily: drawDaily, playbooks: drawPlaybooks, reports: drawReports, import: drawImport, activity: () => {} })[view]();
   }
 
   function firstRun() {
@@ -1152,6 +1164,8 @@ export function createJournalPage(openChart: (ref: MarketRef) => void) {
     stop() {
       for (const c of charts) c.remove();
       charts = [];
+      stopActivity?.();
+      stopActivity = null;
     },
     /** From other pages: the trades in a symbol ({symbol, orderId?, sync?}); sync imports Webull fills first. */
     async open(detail: { symbol?: string; orderId?: string; sync?: boolean } = {}) {

@@ -20,13 +20,17 @@ import { fetchRisk, fetchTax, type RiskInput, type RiskReport, type TaxReport, t
 import { holdingGroup, riskCard, taxSection } from '../portfolio/riskView';
 import { tearSheetBlock } from '../portfolio/tearSheet';
 import { isMine, type Holding, type Portfolio } from '../portfolio/types';
-import { renderWebullCard, syncAccounts, syncButton } from '../portfolio/webullView';
+import { renderWebullCard, syncAccounts } from '../portfolio/webullView';
 import { notice19aLink, periods, rocText, splitPeriod, yieldCheck, type YieldCheck } from '../portfolio/yieldQuality';
 import { loadSnapshot } from '../trade/webull';
 import { workingOrdersCard } from '../portfolio/workingOrders';
 import { pct, pctU, statCards, pageFrame, dataTable } from '../ui/charts';
 import { mixBar } from '../ui/viz';
 import { h, openModal, openPopover, timeAgo, toast } from '../ui/dom';
+import { actionMenu, type MenuItem } from '../ui/actionMenu';
+import { icon } from '../ui/icons';
+import { isEmptyAccount, sourceTagNeeded, syncFreshness } from '../portfolio/accountCards';
+import { performancePanel } from '../portfolio/performanceView';
 import { infoTip, termLabel } from '../ui/glossary';
 import { openNewsSummary } from '../ui/newsSummary';
 import { keepScroll } from '../ui/keepScroll';
@@ -153,6 +157,8 @@ function flashChanges(holdings: HTMLElement, overview: HTMLElement, before: Map<
 
 export function createAccountPage(openPortfolio: (id: string) => void, openTrade: (accountId: string, kind?: 'stocks' | 'futures') => void) {
   let prefs: DisplayPrefs = readPrefs(storage());
+  /** Webull accounts being synced now (kept across repaints so the icon stays busy). */
+  const syncing = new Set<string>();
   let columns = readColumns();
   /** Redraws the parts that follow the display choices (set by each load). */
   let paint: () => void = () => {};
@@ -278,6 +284,7 @@ export function createAccountPage(openPortfolio: (id: string) => void, openTrade
     const overviewBox = h('div', {});
     const holdingsBox = h('div', {});
     const accountsBox = h('div', { class: 'acct-cards' });
+    const emptyBox = h('div', {});
     const newsBox = h('div', {});
     showHoldingsNews(newsBox, holdingNewsSymbols(chosen), run);
     let sectorOf: Record<string, RiskReport['sectors'][string]> = {};
@@ -336,7 +343,28 @@ export function createAccountPage(openPortfolio: (id: string) => void, openTrade
       );
     };
     const drawOverview = () => overviewBox.replaceChildren(overview(report, total, valued, single));
-    const drawAccounts = () => accountsBox.replaceChildren(...chosen.map((p, i) => accountCard(p, valued, types[i], !single)));
+    const drawAccounts = () => {
+      // live prices repaint every few seconds: don't pull the cards out from under an open menu or keyboard focus
+      // (the figures catch up on the next repaint after you move on)
+      const busy = [accountsBox, emptyBox].some((b) => b.contains(document.activeElement) || b.querySelector('.am-list:not([hidden])'));
+      if (busy && accountsBox.childElementCount) return;
+      const emptyOpen = !!emptyBox.querySelector<HTMLDetailsElement>('details.acct-empty')?.open;
+      // calm design: accounts with nothing in them fold into one quiet line under the cards
+      const cards = chosen.map((p, i) => ({ p, card: accountCard(p, valued, types[i], !single) }));
+      const full = cards.filter((c) => !c.card.empty);
+      const empty = single ? [] : cards.filter((c) => c.card.empty);
+      accountsBox.replaceChildren(...(full.length ? full : cards).map((c) => c.card.el));
+      emptyBox.replaceChildren(
+        full.length && empty.length
+          ? h(
+              'details',
+              { class: 'acct-empty', open: emptyOpen },
+              h('summary', {}, `Empty accounts (${empty.length})`),
+              ...empty.map((c) => emptyRow(c.p)),
+            )
+          : '',
+      );
+    };
     paint = () => {
       if (run !== loading) return;
       // live prices redraw every few seconds: keep every table and the page where you were looking
@@ -362,9 +390,10 @@ export function createAccountPage(openPortfolio: (id: string) => void, openTrade
       overviewBox,
       unpriced.length ? priceWarning(unpriced, symbols.length, pr.status === 'rejected' ? String((pr.reason as Error)?.message ?? pr.reason) : null, () => (clearEngineCache('invest.board'), clearEngineCache('dividends.'), load())) : '',
       // one account that isn't synced from Webull: its card would only repeat the summary, so its button moves up there
-      single && !single.webullAccount ? '' : panel(single ? 'Account' : 'Accounts', 'Imported statements, synced Webull accounts and portfolios marked as yours', accountsBox, webull),
+      single && !single.webullAccount ? '' : panel(single ? 'Account' : 'Accounts', 'Imported statements, synced Webull accounts and portfolios marked as yours. Click a card to see that account alone.', accountsBox, emptyBox, webull),
       workingOrdersCard(),
       holdingsBox,
+      performancePanel(chosen.map((p) => p.id)),
       riskBox,
       tearSheetFor(riskRows(valued)),
       newsBox,
@@ -617,6 +646,59 @@ export function createAccountPage(openPortfolio: (id: string) => void, openTrade
       );
     }
 
+    /** The card's secondary actions, one list for the "⋯" menu and the empty-accounts rows. */
+    function cardActions(p: Saved): MenuItem[] {
+      return [
+        ...(p.webullAccount ? [{ label: 'Order in Trade', title: 'Positions, open orders and the order ticket for this account', run: () => openTrade(p.webullAccount!) }] : []),
+        { label: 'Analyse in Portfolios', title: 'Backtest, stress-test and optimise this account’s mix, or edit its holdings', run: () => openPortfolio(p.id) },
+      ];
+    }
+
+    /** Sync as a small refresh icon (it spins while Webull answers). */
+    function syncIcon(p: Saved) {
+      const id = p.webullAccount!;
+      const busy = syncing.has(id);
+      const btn = h('button', { type: 'button', class: 'icon-btn', title: busy ? 'Syncing…' : `Sync ${p.name} from Webull (reads holdings, never trades)`, 'aria-label': `Sync ${p.name}`, disabled: busy, 'aria-busy': busy ? 'true' : undefined }, icon('refresh', 15)) as HTMLButtonElement;
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (syncing.has(id)) return;
+        // kept outside the card: a repaint mid-sync draws the icon still busy, so a second press can't start another
+        syncing.add(id);
+        btn.disabled = true;
+        btn.setAttribute('aria-busy', 'true');
+        try {
+          await syncAccounts(id, syncNote);
+        } finally {
+          syncing.delete(id);
+          btn.disabled = false;
+          btn.removeAttribute('aria-busy');
+        }
+        synced();
+      });
+      return btn;
+    }
+
+    function syncCaption(p: Saved, n: number) {
+      const syncedAt = p.syncedAt ? Date.parse(p.syncedAt) / 1000 : 0;
+      const fresh = syncFreshness(syncedAt, Date.now() / 1000);
+      return [
+        fresh ? h('span', { class: `status-dot ${fresh}`, title: fresh === 'fresh' ? 'Synced recently' : 'Not synced for a while: press the sync icon to read Webull again' }) : '',
+        h('span', { class: 'acct-meta', title: syncedAt ? `Synced from Webull ${timeAgo(syncedAt)}` : '' }, `${n} holding${n === 1 ? '' : 's'}${syncedAt ? ` · ${timeAgo(syncedAt)}` : ''}`),
+      ];
+    }
+
+    function emptyRow(p: Saved) {
+      return h(
+        'div',
+        { class: 'acct-empty-row' },
+        h('span', { class: 'acct-empty-name' }, p.name),
+        h('span', { class: 'num' }, usd(0)),
+        ...syncCaption(p, 0),
+        p.webullAccount ? syncIcon(p) : '',
+        actionMenu([{ label: 'View alone', run: () => choose(p.id) }, ...cardActions(p)]),
+      );
+    }
+
     function accountCard(p: Saved, list: RowView[], type: TaxType | undefined, combined: boolean) {
       const mineParts = list.flatMap((x) => x.parts.filter((pp) => pp.part.portfolioId === p.id).map((pp) => ({ x, pp })));
       const value = mineParts.reduce((s, { pp }) => s + (pp.value ?? 0), 0);
@@ -628,16 +710,21 @@ export function createAccountPage(openPortfolio: (id: string) => void, openTrade
       const bp = h('span', { class: 'num' }, p.webullAccount ? '…' : '—');
       if (p.webullAccount) buyingPowerOf(p.webullAccount).then((v) => (bp.textContent = usd(v)));
       const line = (label: string | Node, v: Node | string, cls = '') => h('div', { class: 'acct-line' }, h('span', { class: 'muted small' }, label), h('span', { class: `num ${cls}` }, v));
-      const syncedAt = p.syncedAt ? Date.parse(p.syncedAt) / 1000 : 0;
-      return h(
+      // calm design (owner, 2026-12-30): in the combined view the card itself opens the account; sync is an icon and
+      // the rest is one "⋯" menu, instead of four outlined buttons per card
+      // the name is the card's real button (screen readers then still reach the sync icon and the menu as their own
+      // buttons); a click anywhere else on the card does the same for the mouse
+      const el = h(
         'div',
-        { class: 'acct-card' },
+        { class: combined ? 'acct-card is-link' : 'acct-card' },
         h(
           'div',
           { class: 'acct-card-head' },
-          h('b', {}, p.name),
+          combined
+            ? h('button', { type: 'button', class: 'acct-open', title: `${p.name}: click to see this account alone`, 'aria-label': `${p.name}: view this account alone`, onclick: () => choose(p.id) }, h('b', {}, p.name))
+            : h('b', { title: p.name }, p.name),
           typeName ? h('span', { class: `badge ${type === 'taxable' ? '' : 'accent'}`, title: 'How this account is taxed (change it in the Taxes section)' }, typeName) : null,
-          p.webullAccount ? h('span', { class: 'badge' }, 'Webull') : null,
+          p.webullAccount && sourceTagNeeded(p.name, 'Webull') ? h('span', { class: 'badge' }, 'Webull') : null,
         ),
         // one account: the hero above already shows these figures, so the card keeps only what it adds
         combined ? h('div', { class: 'acct-card-value' }, usd(value)) : null,
@@ -651,16 +738,14 @@ export function createAccountPage(openPortfolio: (id: string) => void, openTrade
           combined ? line('Cash', usd(cash)) : null,
           p.webullAccount ? line('Buying power', bp) : null,
         ),
-        h('div', { class: 'muted small' }, `${n} holding${n === 1 ? '' : 's'}${syncedAt ? ` · synced ${timeAgo(syncedAt)}` : ''}`),
-        h(
-          'div',
-          { class: 'ap-controls' },
-          combined ? h('button', { class: 'btn small', onclick: () => choose(p.id) }, 'View alone') : null,
-          p.webullAccount ? syncButton('Sync', () => p.webullAccount!, synced, syncNote) : null,
-          p.webullAccount ? h('button', { class: 'btn small', title: 'Positions, open orders and the order ticket for this account', onclick: () => openTrade(p.webullAccount!) }, 'Order in Trade') : null,
-          h('button', { class: 'btn small', title: 'Backtest, stress-test and optimise this account’s mix, or edit its holdings', onclick: () => openPortfolio(p.id) }, 'Analyse in Portfolios'),
-        ),
+        h('div', { class: 'acct-foot' }, ...syncCaption(p, n), p.webullAccount ? syncIcon(p) : '', actionMenu(cardActions(p))),
       );
+      if (combined)
+        el.addEventListener('click', (e) => {
+          if ((e.target as Element).closest('button, a, .info-tip, .am') || getSelection()?.toString()) return;
+          choose(p.id);
+        });
+      return { el, empty: isEmptyAccount(value, n) };
     }
 
     /** The holding's detail: figures, its accounts with the owner's entries, dividends counted, the yield check. */

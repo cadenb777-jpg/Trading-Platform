@@ -9,6 +9,11 @@ evidence.
 Things the owner has asked for, sometimes more than once. Apply them without being asked again; add to this list
 whenever the owner repeats or adds one.
 
+- **Calm, uncluttered screens** (2026-12-30): Bloomberg density with Linear/macOS calm. Follow docs/design.md
+  "Calm design" on every page you touch: Inter for words, mono for numbers, amber only for section titles and active
+  tabs, the card itself as the main action plus one "⋯" menu (never button stacks), no tags that repeat the title,
+  empty items folded away, hairlines instead of nested boxes. Usability and the most important figures first.
+  Plain-language "Simple" view by default, quant depth one click away (docs/research/operator-architecture.md).
 - **Big, finished changes each run**, not one small tweak (2026-11-11): a whole feature, page or roadmap stage, fully
   checked, as one pull request.
 - **Faster, always better (2026-12-29):** "one improvement every three hours is way too slow". Three kinds of run
@@ -350,3 +355,5 @@ whenever the owner repeats or adds one.
   statement on or after it lines weekdays up and cut the 60-day figure's typical day move from 1.9 to 1.1 points. A
   year-to-date total must be matched by business-day count, not by date: on 6 October 4 days against 5 read as −20% on
   flat pay. A flaky timing test is a measurement: find what holds the loop before loosening the bound.
+- 2026-12-30 · Calm design: Account cards as the reference (Inter + mono numbers, card opens the account, ⋯ menu, sync icon, empty accounts folded, status dots) · proposed.
+- 2026-12-30 · Overhaul in one piece (owner: no scheduled building; one big overhaul, then scheduled debug-and-fix runs only): calm design app-wide, operator action kinds + preview + activity log, performance maths, show_account, command-bar AI asks · proposed.

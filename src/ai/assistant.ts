@@ -1,4 +1,6 @@
 /** The AI assistant chat: a panel docked on the right of any page, or its own pop-out window. */
+import { confirmPreview, logActivity, outcomeOf } from './activity';
+import type { ActionKind, DiffPreview } from './actions';
 import { aiActionsReady, engineRequest, type EngineEvent, type UiActionEvent, type UiCancelEvent } from '../data/schwab';
 import type { ActionResult } from './actions';
 import { h, toast } from '../ui/dom';
@@ -51,6 +53,10 @@ export interface AssistantActions {
   confirmation(name: string, args: Record<string, unknown>): Promise<string | null>;
   /** Undoes these actions (newest first); resolves to how many were undone. */
   undo(undoIds: string[]): Promise<number>;
+  /** read / view / mutate, for the activity log (older wiring: every action counts as view). */
+  kind?(name: string): ActionKind;
+  /** The before/after card a saved change shows; null when there is none (then the question above is used). */
+  preview?(name: string, args: Record<string, unknown>): Promise<DiffPreview | null>;
 }
 
 interface ChatState {
@@ -274,6 +280,7 @@ export function createAssistant(opts: AssistantOptions) {
         undoBtn.disabled = true;
         try {
           await opts.actions!.undo(undoIds);
+          logActivity({ actor: 'owner', action: 'undo', kind: 'view', outcome: 'undone', summary: `Undid ${undoIds.length} step${undoIds.length === 1 ? '' : 's'}` });
           m.undone = true;
           save();
           el.replaceWith(stepsLine(m));
@@ -376,6 +383,7 @@ export function createAssistant(opts: AssistantOptions) {
      */
     const doAction = async (ev: UiActionEvent, received: number) => {
       const { callId, name, args } = ev;
+      let shownPreview: DiffPreview | null = null;
       const late = () => cancelled.has(callId) || (ev.timeoutMs ? Date.now() - received > ev.timeoutMs - 2000 : false);
       let result: ActionResult;
       if (stopped()) result = { ok: false, name, message: 'Stopped, so nothing changed' };
@@ -383,7 +391,10 @@ export function createAssistant(opts: AssistantOptions) {
       else {
         const asked = await opts.actions!.confirmation(name, args).catch(() => null);
         const question = asked ?? (ev.confirm ? `Let the AI run "${name.replace(/_/g, ' ')}"?` : null);
-        const allowed = !question || confirm(question);
+        // a saved change shows what will change, before and after, and runs only on the owner's button
+        const preview = (await opts.actions!.preview?.(name, args).catch(() => null)) ?? null;
+        shownPreview = preview;
+        const allowed = preview ? await confirmPreview(preview) : !question || confirm(question);
         if (!allowed) result = { ok: false, name, message: 'The owner said no, so nothing changed' };
         else if (stopped()) result = { ok: false, name, message: 'Stopped, so nothing changed' };
         else if (late()) result = { ok: false, name, message: 'The confirmation came too late, so nothing changed. Ask again if you still want it' };
@@ -401,6 +412,8 @@ export function createAssistant(opts: AssistantOptions) {
         old?.replaceWith(stepsLine(reply));
         save();
       }
+      // every action is logged, including refused and cancelled ones (Journal → Activity)
+      logActivity({ actor: 'assistant', action: name, kind: opts.actions!.kind?.(name) ?? 'view', outcome: outcomeOf(result), summary: result.message, args, ...(shownPreview ? { preview: shownPreview } : {}) });
       await engineRequest('ai.ui_result', { callId, result }, 15000).catch(() => {});
     };
     let actionChain = Promise.resolve();

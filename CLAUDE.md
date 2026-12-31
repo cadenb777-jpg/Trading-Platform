@@ -368,6 +368,9 @@ The owner is a beginner. Explain changes in plain language, keep steps small, an
   Design patterns (Bloomberg organisation, owner 2026-11-18): docs/research/bloomberg-patterns.md is the rulebook (title line,
   view tabs in `.ap-tabrow` under it via pageFrame, flat panels with tinted title bars, kv lists, banded tables, nothing
   twice on a screen). Charts is its own destination (section 'charts').
+  Calm design (2026-12-30, owner; docs/design.md "Calm design"): Inter (bundled 'Inter TP') for words, TP Mono for numbers,
+  amber only for section titles/active tabs, card = main action + one src/ui/actionMenu.ts menu, no repeated tags, empty
+  items folded; reference = Account cards (src/portfolio/accountCards.ts rules). It replaces "one font everywhere" below.
   Terminal look (2026-11-19, owner: "terminal feel, but the Apple glass"): src/terminal.css under :root[data-look='terminal']
   (default; Settings > Appearance > Look, 'classic' = the earlier look; theme.ts setLook/initLook). One font everywhere: TP Mono
   (JetBrains Mono with a plain zero, renamed per the OFL, src/fonts, scripts/make_tp_mono.py). Glass panels, amber codes, dense
@@ -692,6 +695,17 @@ The owner is a beginner. Explain changes in plain language, keep steps small, an
 
 - helper/engine/selfcheck.py runs every 30 minutes (security, data, accuracy, speed), keeps ~/.trading-platform/
   selfcheck.json, shows in the status bar (src/ui/selfCheck.ts, helper v53+) and goes into Send diagnostics.
+- Operator (overhaul 2026-12-30; docs/research/operator-architecture.md): AI actions have a kind (read/view/mutate,
+  src/ai/actions.ts kindOf); mutate actions (create_portfolio, create_alert, remove_from_watchlist) show a
+  before/after card (previewFor + src/ai/activity.ts confirmPreview) and run only on the owner's button; every action
+  is logged (helper 108 engine/audit.py audit.add/list, collection 'audit', engine-only, masked, newest 2,000;
+  Journal → Activity, src/journal/activityView.ts). show_account (view, Undo; pickAccount never guesses);
+  get_my_performance (helper read tool). Account → Performance = performance.account (engine/performance.py: TWR,
+  XIRR, largest fall, contributions vs SPY from the seen logs, split-adjusted; cash left out; src/portfolio/
+  performance.ts + performanceView.ts). Command bar "Ask the AI" for plain-English requests (looksLikeRequest).
+  src/ai/noTrading.test.ts: the assistant's files can't reach orders, previews, cancels, broker syncs or settings.
+  Helper offline: one notice under the top bar (src/ui/offline.ts); quietOffline turns every page's copy of
+  HELPER_NOT_RUNNING into a quiet line.
 - Research → Where the money comes from: helper/engine/segments.py reads 10-K XBRL dimensional facts (product,
   segment, region, segment margin) + the label file; src/research/segmentsView.ts.
 - Research → Debt and dilution (helper 68, DEBT_LADDER_HELPER_VERSION/debtLadderReady; src/research/debtDilution.ts pure +

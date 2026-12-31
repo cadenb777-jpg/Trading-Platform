@@ -12,6 +12,7 @@ import {
   pushRecent,
   saveRecents,
   type Sources,
+  looksLikeRequest,
 } from './command';
 import scannerPy from '../../helper/engine/scanner.py?raw';
 
@@ -308,5 +309,19 @@ describe('numbered rows (5 <GO>)', () => {
     expect(g[0].label).toBe('On this page');
     expect(g[0].items[0]).toMatchObject({ id: 'num:5', title: '5) Germany' });
     expect(buildResults('6', src)[0]?.label).not.toBe('On this page');
+  });
+});
+
+describe('plain-English requests go to the AI', () => {
+  it('spots a request, not a ticker or a code', () => {
+    expect(looksLikeRequest('show my roth only')).toBe(true);
+    expect(looksLikeRequest('how is my account doing?')).toBe(true);
+    expect(looksLikeRequest('AAPL GP')).toBe(false);
+    expect(looksLikeRequest('bank of')).toBe(false);
+  });
+  it('offers to ask the AI, first when nothing else matches', () => {
+    const groups = buildResults('add a fifty day average to nvidia please', { symbols: [], pages: [], clients: [], portfolios: [], actions: [] });
+    expect(groups[0].label).toBe('Ask the AI');
+    expect(groups[0].items[0].id).toBe('ask:add a fifty day average to nvidia please');
   });
 });

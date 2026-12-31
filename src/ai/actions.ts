@@ -50,6 +50,12 @@ export interface ActionEnv {
   theme(): 'dark' | 'light';
   setTheme(name: 'dark' | 'light'): void;
   openSettings(section?: string): void;
+  /** Your own accounts (Account page): id and name. Optional: older wiring lacks it. */
+  accounts?(): Promise<{ id: string; name: string }[]>;
+  /** The account the Account page shows ('all' = combined). */
+  currentAccount?(): string;
+  /** Shows one account (or 'all') on the Account page. */
+  showAccount?(id: string): void;
   /** Saves a new portfolio (Portfolios page) and returns its id; deletes one (Undo). Optional: older wiring lacks it. */
   savePortfolio?(p: TestPortfolio): Promise<string>;
   deletePortfolio?(id: string): Promise<void>;
@@ -115,6 +121,25 @@ export function portfolioFromArgs(args: Record<string, unknown>): { portfolio: T
 
 export class ActionError extends Error {}
 
+/** The account a phrase means: "all"/"combined", an exact name, a name containing every word ("roth" ->
+ * "Webull Roth IRA ••1234"), or the last digits of the number. Pure; tested. */
+export function pickAccount(want: string, list: { id: string; name: string }[]): { id: string; name: string } | null {
+  const w = want.trim().toLowerCase();
+  if (!w) return null;
+  if (/^(all|combined|every|everything|all accounts)$/.test(w)) return { id: 'all', name: 'All accounts' };
+  const exact = list.find((a) => a.name.toLowerCase() === w || a.id === want);
+  if (exact) return exact;
+  const words = w.split(/\s+/).filter(Boolean);
+  const hits = list.filter((a) => words.every((x) => a.name.toLowerCase().includes(x)));
+  if (hits.length === 1) return hits[0];
+  const digits = w.replace(/\D/g, '');
+  if (digits.length >= 2) {
+    const byNumber = list.filter((a) => a.name.replace(/\D/g, '').endsWith(digits));
+    if (byNumber.length === 1) return byNumber[0];
+  }
+  return null;
+}
+
 type Args = Record<string, unknown>;
 
 export interface Outcome {
@@ -124,9 +149,30 @@ export interface Outcome {
   undo?: () => Promise<void> | void;
 }
 
+/**
+ * What an action does, for the rules around it (owner, 2026-12-30; docs/research/operator-architecture.md):
+ * read = looks only; view = changes what you see (Undo); mutate = changes something saved, so it shows a before/after
+ * preview and runs only after the owner confirms. Orders, broker syncs, exports, settings writes and deletes are not
+ * actions at all (a test checks the names).
+ */
+export type ActionKind = 'read' | 'view' | 'mutate';
+
+/** The before/after card a saved change shows before it runs. */
+export interface DiffPreview {
+  title: string;
+  rows: { label: string; before: string; after: string }[];
+  checks: { ok: boolean; text: string }[];
+  /** What it changes, in words ("Portfolios: a new model portfolio"). Never an account or an order. */
+  touches: string[];
+}
+
 export interface ActionSpec {
   /** Read-only actions (lists, searches) never get an Undo and don't show a line in the chat. */
   readOnly?: boolean;
+  /** Defaults: readOnly = 'read', otherwise 'view'. */
+  kind?: ActionKind;
+  /** For mutate actions: what will change. Throws ActionError for arguments that can't run. */
+  preview?(env: ActionEnv, args: Args): DiffPreview;
   /** A question to confirm with the owner first (e.g. clearing every indicator); null = no need. */
   confirm?(env: ActionEnv, args: Args): string | null;
   run(env: ActionEnv, args: Args): Promise<Outcome> | Outcome;
@@ -512,6 +558,17 @@ export const ACTIONS: Record<string, ActionSpec> = {
   },
 
   remove_from_watchlist: {
+    kind: 'mutate',
+    preview: (env, args) => {
+      const ref = market(env, str(args, 'symbol'));
+      const on = env.state.watchlist.some((r) => r.provider === ref.provider && r.symbol === ref.symbol);
+      return {
+        title: `Remove ${ref.symbol} from your watchlist`,
+        rows: [{ label: ref.symbol, before: on ? 'On the watchlist' : 'Not on the watchlist', after: 'Not on the watchlist' }],
+        checks: [{ ok: on, text: on ? `${ref.symbol} is on the watchlist now` : `${ref.symbol} isn't on the watchlist, so nothing would change` }],
+        touches: ['Your watchlist (Undo puts it back)'],
+      };
+    },
     // Removing is easy to slip in through text on a page, so the owner always confirms it.
     confirm: (_env, args) => `Remove ${typeof args.symbol === 'string' ? args.symbol.toUpperCase() : 'this symbol'} from the watchlist?`,
     run(env, args) {
@@ -531,6 +588,21 @@ export const ACTIONS: Record<string, ActionSpec> = {
   },
 
   create_alert: {
+    kind: 'mutate',
+    preview: (env, args) => {
+      const ref = market(env, str(args, 'symbol'));
+      const condition = oneOf(str(args, 'condition'), ['above', 'below'] as const, 'condition');
+      const price = num(args, 'price')!;
+      return {
+        title: `New price alert on ${ref.symbol}`,
+        rows: [
+          { label: 'When', before: '—', after: `${ref.symbol} goes ${condition} ${price}` },
+          { label: 'Note', before: '—', after: str(args, 'note', false).slice(0, 200) || 'Set by AI' },
+        ],
+        checks: [{ ok: price > 0, text: price > 0 ? 'Price is above zero' : 'The price must be above zero' }],
+        touches: ['Your alerts (it can notify your phone; Undo deletes it)'],
+      };
+    },
     async run(env, args) {
       const ref = market(env, str(args, 'symbol'));
       const condition = oneOf(str(args, 'condition'), ['above', 'below'] as const, 'condition');
@@ -603,7 +675,42 @@ export const ACTIONS: Record<string, ActionSpec> = {
     },
   },
 
+  show_account: {
+    async run(env, args) {
+      if (!env.accounts || !env.showAccount) throw new ActionError('Switching accounts needs the Account page.');
+      const want = str(args, 'account').trim();
+      const list = await env.accounts();
+      const target = pickAccount(want, list);
+      if (!target) throw new ActionError(`No account matches "${want}". Your accounts: ${list.map((a) => a.name).join(', ') || 'none yet'}.`);
+      const before = env.currentAccount?.() ?? 'all';
+      env.showAccount(target.id);
+      return {
+        message: target.id === 'all' ? 'Showing all your accounts combined' : `Showing ${target.name} on its own`,
+        data: { account: target },
+        undo: () => env.showAccount!(before),
+      };
+    },
+  },
+
   create_portfolio: {
+    kind: 'mutate',
+    preview: (_env, args) => {
+      const { portfolio, scaled } = portfolioFromArgs(args);
+      // each weight is shown rounded to 2 decimals; the check allows that rounding (half a cent per holding)
+      const sum = portfolio.holdings.reduce((a, x) => a + x.weight, 0);
+      const slack = 0.005 * portfolio.holdings.length + 1e-9;
+      const money = (v: number) => '$' + v.toLocaleString();
+      return {
+        title: `New model portfolio "${portfolio.name}"`,
+        rows: portfolio.holdings.map((x) => ({ label: x.symbol, before: '—', after: `${x.weight}%` + (x.amount != null ? ` (${money(x.amount)})` : '') })),
+        checks: [
+          { ok: Math.abs(sum - 100) <= slack, text: `Weights add up to ${Math.abs(sum - 100) <= slack ? 100 : Math.round(sum * 100) / 100}%` + (scaled ? ' (scaled from what was asked)' : '') },
+          { ok: true, text: `Benchmark ${portfolio.benchmark}, rebalanced ${portfolio.rebalance === 'none' ? 'never' : portfolio.rebalance}` },
+          { ok: true, text: 'A model only: nothing is bought or sold' },
+        ],
+        touches: ['Portfolios: a new model portfolio (Undo deletes it). Your real accounts are not changed.'],
+      };
+    },
     async run(env, args) {
       if (!env.savePortfolio) throw new ActionError('Portfolios need the helper (it saves them on this computer).');
       const { portfolio, scaled } = portfolioFromArgs(args);
@@ -686,18 +793,40 @@ export async function runAction(env: ActionEnv, name: string, raw: unknown): Pro
   }
 }
 
-/** The confirmation question an action needs before it runs, if any. */
+/** The confirmation question an action needs before it runs, if any (a saved change always asks). */
 export function confirmationFor(env: ActionEnv, name: string, raw: unknown): string | null {
   const spec = ACTIONS[name];
   const args = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Args) : {};
-  return spec?.confirm?.(env, args) ?? null;
+  const asked = spec?.confirm?.(env, args) ?? null;
+  if (asked || kindOf(name) !== 'mutate') return asked;
+  const p = previewFor(env, name, raw);
+  return p ? `${p.title}?` : `Let the AI run "${name.replace(/_/g, ' ')}"?`;
+}
+
+/** read, view or mutate (unknown names count as mutate, so they would always be asked about). */
+export function kindOf(name: string): ActionKind {
+  const spec = ACTIONS[name];
+  if (!spec) return 'mutate';
+  return spec.kind ?? (spec.readOnly ? 'read' : 'view');
+}
+
+/** The before/after card for a saved change; null when the action has none or its arguments can't run. */
+export function previewFor(env: ActionEnv, name: string, raw: unknown): DiffPreview | null {
+  const spec = ACTIONS[name];
+  if (!spec?.preview) return null;
+  const args = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Args) : {};
+  try {
+    return spec.preview(env, args);
+  } catch {
+    return null;
+  }
 }
 
 export const canUndo = (undoId: string) => undoStack.has(undoId);
 
 /** Actions the owner must always confirm (used when the window that runs them can't be asked). */
 export function needsConfirmation(name: string): boolean {
-  return !!ACTIONS[name]?.confirm;
+  return !!ACTIONS[name]?.confirm || kindOf(name) === 'mutate';
 }
 
 /** Undoes the given actions, newest first (one chat message's actions). Returns how many were undone. */

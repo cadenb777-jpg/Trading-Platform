@@ -16,6 +16,8 @@ DB_PATH = Path.home() / '.trading-platform' / 'platform.db'
 # alerts: run by the helper (engine/alerts.py); saved only through alerts.save, which checks them.
 COLLECTIONS = {'portfolios', 'clients', 'branding', 'alt_holdings', 'alerts', 'prospect_searches', 'prospect_notes', 'liveflow'}
 ENGINE_ONLY = {'alerts', 'liveflow'}
+# add-only collections: neither saved nor deleted through store.* (the activity log, engine/audit.py)
+APPEND_ONLY = set()
 
 _db = None
 
@@ -197,6 +199,8 @@ async def _save(ctx, msg):
 
 @handler('store.delete')
 async def _delete(ctx, msg):
+    if msg.get('collection') in APPEND_ONLY:
+        raise EngineError('This log can only be added to')
     # 'id' is taken by the request id the browser adds to every message.
     delete_doc(str(msg.get('collection')), str(msg.get('docId')))
     return {'ok': True}

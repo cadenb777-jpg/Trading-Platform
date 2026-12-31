@@ -20,6 +20,13 @@ on a page users can see. The charts turn the library's `attributionLogo` off (th
 the charts); the attribution is given instead in Settings → About ("Charts by TradingView Lightweight Charts™",
 linking to https://www.tradingview.com/) and in this notice, which Settings → About also links.
 
+## Fonts (shipped in src/fonts)
+
+| Font | Licence | Used for |
+|---|---|---|
+| Inter (variable, Latin subset; Rasmus Andersson, via Fontsource 5.2.8) | SIL Open Font License 1.1 (src/fonts/OFL-Inter.txt) | Words in the interface |
+| TP Mono (JetBrains Mono with a plain zero, renamed per the OFL) | SIL Open Font License 1.1 (src/fonts/OFL-TP-Mono.txt) | Numbers, tickers, prices |
+
 ## Browser app (npm)
 
 | Package | Version | Licence | Used for |

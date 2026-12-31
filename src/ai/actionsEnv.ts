@@ -9,7 +9,9 @@ import { formAlert } from '../ui/alertsLogic';
 import { openChartWindow } from '../ui/chartWindow';
 import { openSettings } from '../ui/settings';
 import { currentTheme, setTheme } from '../ui/theme';
-import { deleteDoc, saveDoc } from '../data/store';
+import { deleteDoc, listDocs, saveDoc } from '../data/store';
+import { myPortfolios } from '../portfolio/account';
+import type { Portfolio } from '../portfolio/types';
 import type { ActionEnv } from './actions';
 
 export interface EnvDeps {
@@ -19,6 +21,8 @@ export interface EnvDeps {
   navigate(route: string): void;
   currentRoute(): string;
   routes(): string[];
+  /** Shows one account (or 'all') on the Account page. */
+  showAccount?(id: string): void;
 }
 
 /**
@@ -92,6 +96,15 @@ export function createActionEnv(deps: EnvDeps): ActionEnv {
     theme: currentTheme,
     setTheme,
     openSettings: (section) => void openSettings(section),
+    accounts: async () => myPortfolios(await listDocs<Portfolio>('portfolios')).map((p) => ({ id: p.id, name: p.name })),
+    currentAccount: () => {
+      try {
+        return localStorage.getItem('tp-account-view') ?? 'all';
+      } catch {
+        return 'all';
+      }
+    },
+    showAccount: deps.showAccount,
     savePortfolio: async (p) => {
       const saved = await saveDoc('portfolios', p as typeof p & { id?: string });
       window.dispatchEvent(new CustomEvent('tp:portfolios-changed', { detail: { id: saved.id } }));
