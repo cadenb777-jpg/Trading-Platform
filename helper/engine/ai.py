@@ -64,6 +64,9 @@ INSIGHT_PROMPTS = {
     'cot': 'Here is Commitment of Traders data for {symbol} ({market}). Explain how speculators and commercial hedgers are positioned, whether positioning is near an extreme compared with the last three years, what that has historically meant, and what it suggests for the related stock or market, with conditions to watch.',
     'positioning': 'Here is a positioning summary for {symbol}: FINRA short-sale volume, related futures positioning (COT), options activity and insider trades. Pull it together: who is positioned how, whether the signals agree, the overall bias with a confidence level, key levels, and a specific game plan with conditions ("if it reaches X, do Y").',
     'research': 'Here are the financial statements, ratios and valuation for {symbol}. Give a concise investment summary: business quality (growth, margins, returns, balance sheet), valuation versus its own history and the market, the bull and bear case, and price levels or events that would change the view.',
+    # A fund (ETF or mutual fund) has no revenue, margins or company balance sheet: the security view sends
+    # asset 'fund' and gets this instead of 'research' (older pages keep 'research').
+    'research_fund': 'Here is the data on screen for the fund {symbol} (an ETF or mutual fund, not an operating company). Give a concise summary for an investor: what the fund holds and how it invests, its costs (expense ratio), size and trading (net assets, volume, premium or discount to NAV if shown), its income (distribution yield, how often it pays, how much of the return came from payouts), total return and risk versus its benchmark or category if shown, the bull and bear case, and price levels or events that would change the view. Do not discuss revenue, margins, return on equity or a company balance sheet. If a figure is missing or a source failed, say which in one line and move on.',
     'indicator': 'Here is the {indicator} indicator on {symbol} ({timeframe}) with its latest values and recent history. Explain what it is saying right now for this stock, how reliable that signal tends to be, settings that suit this stock\'s behaviour, and how to combine it with other tools. Give concrete conditions to act on.',
     'chart': 'Here is recent price data for {symbol} ({timeframe}). Describe the trend, support and resistance, momentum and volatility, and give a game plan with specific levels.',
     'scanner': 'Here are the market scanner\'s current results: ranked setups with their signals, ATR-based trade plans, support and resistance, institutional flow (Williams A/D, money flow, COT, insiders, big options trades), and each signal\'s tested track record on that stock. Write a short trading-desk note: the market backdrop, the 2-3 best plays with entry, stop and targets and why, what would invalidate each, and which setups to avoid. Weigh the tested track record heavily and say plainly when evidence is thin. Use get_news for any fresh catalyst on the top names.',
@@ -1278,6 +1281,8 @@ async def insight(ctx, msg):
     """A one-off AI read of the data on screen (options flow, insiders, COT, positioning, research, an indicator)."""
     emit = msg.get('_emit') or (lambda e: asyncio.sleep(0))
     topic = msg.get('topic')
+    if topic == 'research' and msg.get('asset') == 'fund':
+        topic = 'research_fund'
     if topic not in INSIGHT_PROMPTS:
         raise EngineError('Unknown topic')
     fields = {'symbol': str(msg.get('symbol') or ''), 'market': str(msg.get('market') or ''), 'indicator': str(msg.get('indicator') or ''),

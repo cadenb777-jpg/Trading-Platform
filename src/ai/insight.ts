@@ -15,6 +15,8 @@ export interface InsightRequest {
   market?: string;
   indicator?: string;
   timeframe?: string;
+  /** 'fund' turns the research summary into a fund summary (no revenue or margins); older helpers ignore it. */
+  asset?: 'fund' | 'company';
 }
 
 /** Recent summaries by page + symbol + title: reopening a page within this time shows the same read (no new AI call). */
