@@ -107,25 +107,45 @@ def scorecard_work(records, rows, horizon, daily):
 
 
 async def _update_scorecard(horizon, setups, rows, daily):
+    """Writes down newly shown setups and replays the pending ones. Never raises: the scorecard must never stop a scan."""
+    try:
+        await _scorecard_step(horizon, setups, rows, daily)
+    except Exception as err:
+        log.info('Scorecard update for %s failed: %s', horizon, err)
+
+
+async def _scorecard_step(horizon, setups, rows, daily):
     book = _scorecard_book()
     added = scorecard.record(book, setups)
     stamp = max((r[1][-1]['time'] for r in rows if r[1]), default=None)
     changed = 0
-    if stamp is not None and _score['stamps'].get(horizon) != stamp:
-        todo = scorecard.pending(book, horizon)
-        if todo:
-            want = {r['symbol'] for r in todo}
-            try:
+    try:
+        if stamp is not None and _score['stamps'].get(horizon) != stamp:
+            todo = scorecard.pending(book, horizon)
+            if todo:
+                want = {r['symbol'] for r in todo}
                 for key, res in await _offload('scan', 'scorecard_work', todo, [r for r in rows if r[0] in want], horizon, daily):
                     if key in book and book[key]['outcome'] != res:
                         book[key]['outcome'] = res
                         changed += 1
-            except Exception as err:  # the scorecard must never stop a scan
-                log.info('Scorecard update for %s failed: %s', horizon, err)
-                return
-        _score['stamps'][horizon] = stamp
-    if added or changed:
-        await asyncio.to_thread(lab.save_json_atomic, SCORECARD_PATH, book)
+            _score['stamps'][horizon] = stamp
+    finally:  # new records are saved even when the replay failed
+        if added or changed:
+            await asyncio.to_thread(lab.save_json_atomic, SCORECARD_PATH, book)
+
+
+def account_work(trades, start, risk, max_open):
+    """setups.account's maths (runs in the 'sim' worker process: the 500-run stress test is heavy)."""
+    return accountsim.simulate_account(trades, start, risk, max_open), accountsim.stress(trades, start, risk, max_open)
+
+
+def _marks(trade, bars):
+    """A backtest trade's open result at each bar's close before it ended, in R (no costs yet): [[time, R], ...]."""
+    f = trade['ret'] / trade['r'] if trade['r'] else None  # (entry - stop) / entry, exactly (strategies.simulate)
+    if not f or f <= 0:
+        return []
+    e, d = trade['entry'], trade['dir']
+    return [[bars[j]['time'], round((bars[j]['close'] / e - 1) * d / f, 3)] for j in range(trade['fill'], min(trade['exit'], len(bars)))]
 
 
 class SymbolError(Exception):
@@ -213,7 +233,7 @@ def _pool(name):
 
 
 async def _offload(name, fn_name, *args):
-    """Runs scanner function `fn_name` in worker process `name` ('scan' or 'background'), with the lab's saved
+    """Runs scanner function `fn_name` in worker process `name` ('scan', 'background' or 'sim'), with the lab's saved
     survivors registered there too. Falls back to a thread if the worker can't start or dies."""
     survivors = _lab_state()
     if USE_PROCESSES:
@@ -1160,13 +1180,15 @@ def compute(rows, strategy_keys, earnings, horizon='swing', family=None, cot_row
     tested = sum(1 for r in per_symbol for k, ts in r.get('trades', {}).items() if len(ts) >= 5)
     # every backtest trade of each strategy side with its dates, for "what would this have done to my account"
     book = {}
+    done_of = {sym: done for sym, done, _live, _cot in rows}
     for key, strat in stats.items():
         since = st.STRATEGIES[key].get('since') if key in st.STRATEGIES else None
         for side, d in (('long', 1), ('short', -1)):
             if side not in strat['sides']:
                 continue
             book.setdefault(key, {})[side] = [
-                {'fillTime': t['fillTime'], 'exitTime': t['exitTime'], 'r': round(t['r'], 4), 'ret': round(t['ret'], 6), 'symbol': r['symbol']}
+                {'fillTime': t['fillTime'], 'exitTime': t['exitTime'], 'r': round(t['r'], 4), 'ret': round(t['ret'], 6), 'symbol': r['symbol'],
+                 'marks': _marks(t, done_of.get(r['symbol']) or [])}
                 for r in per_symbol for t in r.get('trades', {}).get(key, []) if t['dir'] == d and (since is None or t['time'] > since)
             ]
     summary = {'family': fam, 'edge': study, 'historyDays': history_days, 'stockTests': tested, 'book': book,
@@ -1715,10 +1737,7 @@ async def account_reply(ctx, msg):
         raise EngineError('Account, risk and open trades must be numbers')
     if not (100 <= start <= 1e9 and 0.0005 <= risk <= 0.05 and 1 <= max_open <= 50):
         raise EngineError('Use an account of $100 or more, risk of 0.05% to 5% a trade and 1 to 50 open trades')
-    sim, stress = await asyncio.gather(
-        asyncio.to_thread(accountsim.simulate_account, trades, start, risk, max_open),
-        asyncio.to_thread(accountsim.stress, trades, start, risk, max_open),
-    )
+    sim, stress = await _offload('sim', 'account_work', trades, start, risk, max_open)
     qqq = accountsim.hold(_books.get('qqq') or [], sim['from'], sim['to'], start) if sim['from'] else None
     return {'horizon': horizon, 'strategy': key, 'name': got['names'].get(key, key), 'side': side, 'trades': len(trades),
             'account': start, 'riskPct': risk * 100, 'maxOpen': max_open, 'result': sim, 'stress': stress, 'qqq': qqq,

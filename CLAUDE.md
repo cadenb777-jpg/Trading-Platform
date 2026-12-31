@@ -342,9 +342,11 @@ The owner is a beginner. Explain changes in plain language, keep steps small, an
   strategies.simulate in the scan worker (scorecard_work), split-restated from the signal bar's adjusted close; 'late'
   (first seen in trade) listed, not counted; rows judged from 20 finished. setups.scorecard {horizon}. engine/accountsim.py
   setups.account {horizon, strategy, side, account, riskPct, maxOpen}: compute() keeps every backtest trade with
-  fillTime/exitTime (simulate adds them) in summary['book'] (memory only, _books), replayed through one account
-  (risk % of equity, stop distance = ret/r, 25% per stock, no margin, max open), vs holding QQQ (price only), stress =
-  500 calendar-month reshuffles (seeded). UI src/setups/scorecard.ts (pure words, tested) + scorecardView.ts.
+  fillTime/exitTime (simulate adds them) and `marks` (open R at each close, scanner._marks) in summary['book'] (memory
+  only, _books), replayed through one account (risk % of equity, stop distance = ret/r, 25% per stock, no margin, max
+  open; open trades valued at every close, so the largest fall compares with QQQ's daily one), vs holding QQQ (price
+  only), stress = 300 calendar-month reshuffles (seeded); runs in its own 'sim' worker (account_work). The scorecard
+  step never stops a scan (_update_scorecard catches everything; new records are saved even if the replay fails). UI src/setups/scorecard.ts (pure words, tested) + scorecardView.ts.
   Strategy lab (engine/lab.py): 11 triggers x up to 2 of 8 filters (trend, above200, adiv = A/D divergence, adx, volume,
   lowvol, tom = last trading day + first 3, market = QQQ vs 200-day; no tom on weekly) x side (814 combos), walk-forward
   3 windows with embargo, chosen in 2+, profitable on unseen (30+), Holm p <= 0.10, PBO <= 50%. Runs weekly; survivors

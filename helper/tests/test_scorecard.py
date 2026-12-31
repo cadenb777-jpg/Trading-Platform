@@ -134,6 +134,19 @@ class Account(unittest.TestCase):
         self.assertAlmostEqual(q['end'], 11000)
         self.assertAlmostEqual(q['maxDrawdown'], -0.1)
 
+    def test_open_trades_are_valued_at_each_close(self):
+        # 1% of 10,000 = 100 risked; the trade is up 3R (+300) on day 2, then gives back to +1R at the exit
+        t = {**trade(0, 4, 1, risk=0.05), 'marks': [[0, 0.5], [DAY, 1.5], [2 * DAY, 3.0], [3 * DAY, 2.0]]}
+        out = accountsim.simulate_account([t], 10000, 0.01, 5)
+        self.assertAlmostEqual(out['end'], 10100)
+        self.assertAlmostEqual(out['maxDrawdown'], 10100 / 10300 - 1)  # the give-back counts, as QQQ's daily falls do
+        self.assertEqual([v for _, v in out['curve']], [10000, 10050, 10150, 10300, 10200, 10100])
+
+    def test_a_loss_on_an_open_trade_counts_before_it_closes(self):
+        t = {**trade(0, 3, 0.5, risk=0.05), 'marks': [[DAY, -0.9]]}
+        out = accountsim.simulate_account([t], 10000, 0.01, 5)
+        self.assertAlmostEqual(out['maxDrawdown'], 9910 / 10000 - 1)
+
     def test_stress_repeats_with_its_seed(self):
         trades = [trade(m * 30 + 1, m * 30 + 5, 1 if m % 3 else -1, sym=f'S{m}') for m in range(12)]
         a = accountsim.stress(trades, 10000, 0.01, 5, runs=50)
@@ -141,6 +154,32 @@ class Account(unittest.TestCase):
         self.assertEqual(a, b)
         self.assertLessEqual(a['totalLow'], a['totalMid'])
         self.assertLessEqual(a['totalMid'], a['totalHigh'])
+
+
+class ScannerWiring(unittest.TestCase):
+    def setUp(self):
+        from engine import scanner
+        scanner.USE_PROCESSES = False
+        self.scanner = scanner
+
+    def test_marks_are_open_r_at_each_close_before_the_exit(self):
+        bars = [bar(i * DAY, 100, 101, 99, c) for i, c in enumerate([100, 100, 102, 104, 103])]
+        t = {'fill': 1, 'exit': 4, 'entry': 100.0, 'dir': 1, 'r': 1.0, 'ret': 0.02}  # 2% stop
+        self.assertEqual(self.scanner._marks(t, bars), [[DAY, 0.0], [2 * DAY, 1.0], [3 * DAY, 2.0]])
+
+    def test_a_failed_save_never_stops_the_scan(self):
+        import asyncio
+        from unittest import mock
+        s = self.scanner
+        old = dict(s._score)
+        s._score.update({'book': {}, 'stamps': {}})
+        try:
+            with mock.patch.object(s.lab, 'save_json_atomic', side_effect=PermissionError('file in use')):
+                asyncio.run(s._update_scorecard('swing', [setup()], [], None))  # must not raise
+            self.assertEqual(len(s._score['book']), 1)  # still recorded in memory, saved on the next try
+        finally:
+            s._score.clear()
+            s._score.update(old)
 
 
 if __name__ == '__main__':

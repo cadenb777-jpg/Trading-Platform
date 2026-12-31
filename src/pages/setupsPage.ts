@@ -233,17 +233,28 @@ export function createSetupsPage(onOpenChart: (ref: MarketRef) => void) {
     render();
   }
   const alertLog = h('div', { class: 'sp-alerts' });
-  /** The live scorecard and the account simulation (src/setups/scorecardView.ts), rebuilt when the time frame or scan changes. */
+  /** The live scorecard and the account simulation (src/setups/scorecardView.ts). Both are rebuilt only when the time
+   * frame, its strategies or the helper change; a new scan only re-reads the scorecard in place, so a simulation you ran
+   * and an open Details fold stay put. */
   const proof = h('div', { class: 'sp-proof' });
   let proofFor = '';
+  let scoreFor = '';
+  let score: ReturnType<typeof scorecardPanel> | null = null;
   function renderProof(hr: HorizonResult | undefined) {
-    const key = `${prefs.horizon}|${hr?.updated ?? ''}|${helper.version ?? ''}`;
-    if (key === proofFor) return;
-    proofFor = key;
     const strategies = hr && !hr.error
       ? (Object.keys(hr.strategies) as StrategyKey[]).filter((k) => !hr.strategies[k].lab).map((k) => ({ key: k, name: hr.strategies[k].short ?? hr.strategies[k].name, sides: Object.keys(hr.strategies[k].sides ?? {}) as ('long' | 'short')[] }))
       : [];
-    proof.replaceChildren(scorecardPanel(prefs.horizon), accountSimPanel(prefs.horizon, strategies));
+    const key = `${prefs.horizon}|${helper.version ?? ''}|${strategies.map((s) => `${s.key}:${s.name}:${s.sides.join('/')}`).join(',')}`;
+    const scan = String(hr?.updated ?? '');
+    if (key !== proofFor) {
+      proofFor = key;
+      scoreFor = scan;
+      score = scorecardPanel(prefs.horizon);
+      proof.replaceChildren(score.el, accountSimPanel(prefs.horizon, strategies));
+    } else if (scan !== scoreFor) {
+      scoreFor = scan;
+      score?.refresh();
+    }
   }
   frame.body.replaceChildren(status, today, proof, filters, h('div', { class: 'sp-main' }, h('div', { class: 'sp-left' }, list, alertLog), detail), evidence, research, howTo);
 

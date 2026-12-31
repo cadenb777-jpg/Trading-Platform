@@ -31,7 +31,7 @@ describe('scorecard words', () => {
 const sim = (o: Partial<SimReply> = {}): SimReply => ({
   name: 'Pullback', side: 'long', trades: 300, account: 8000, riskPct: 0.5, maxOpen: 5, asOf: 0,
   result: { start: 8000, end: 9424, total: 0.178, yearly: 0.041, maxDrawdown: -0.082, taken: 240, skipped: { full: 55, cash: 5 }, worstStreak: 7, winRate: 0.48, exposure: 0.3, from: Date.UTC(2022, 0, 3) / 1000, to: Date.UTC(2026, 0, 2) / 1000, curve: [] },
-  stress: { runs: 500, totalLow: -0.05, totalMid: 0.16, totalHigh: 0.4, worstFall: -0.19, typicalFall: -0.1, lossChance: 0.08 },
+  stress: { runs: 300, totalLow: -0.05, totalMid: 0.16, totalHigh: 0.4, worstFall: -0.19, typicalFall: -0.1, lossChance: 0.08 },
   qqq: { end: 14300, total: 0.7875, yearly: 0.156, maxDrawdown: -0.35, curve: [] },
   ...o,
 });
@@ -43,7 +43,7 @@ describe('account simulation words', () => {
     );
   });
   it('words the stress test and the skipped trades', () => {
-    expect(stressSentence(sim())).toBe('In 500 reshuffled histories the middle result was +16.0% (9 in 10 between −5.0% and +40.0%); 1 in 20 had a fall worse than −19.0%, and 8% lost money.');
+    expect(stressSentence(sim())).toBe('In 300 reshuffled histories the middle result was +16.0% (9 in 10 between −5.0% and +40.0%); 1 in 20 had a fall worse than −19.0%, and 8% lost money.');
     expect(skippedText(sim())).toBe('Skipped 55 because 5 trades were already open and 5 for lack of cash (no margin).');
     expect(skippedText(sim({ result: { ...sim().result, skipped: { full: 0, cash: 0 } } }))).toBe('');
   });

@@ -31,16 +31,27 @@ function saveSim(v: { account: number; riskPct: number; maxOpen: number }) {
 
 const notReady = () => h('p', { class: 'muted small' }, helper.isConnected ? 'Arrives with the next helper update (it installs by itself).' : 'Waiting for the helper on this computer.');
 
-/** The live scorecard panel. `horizon` = the time frame shown on the page. */
-export function scorecardPanel(horizon: string): HTMLElement {
+/** The live scorecard panel. `horizon` = the time frame shown on the page. `refresh()` re-reads it in place after a
+ * new scan (the Details fold stays as you left it, and the old figures stay up until the new ones arrive). */
+export function scorecardPanel(horizon: string): { el: HTMLElement; refresh: () => void } {
   const body = h('div', {}, h('p', { class: 'muted small' }, 'Reading the scorecard…'));
   const el = h('section', { class: 'panel sc-panel', 'aria-label': 'Live scorecard' }, h('div', { class: 'panel-head' }, h('h3', {}, 'Live scorecard')), body);
-  if (!scorecardReady()) return body.replaceChildren(notReady()), el;
-  engineRequest<ScorecardReply>('setups.scorecard', { horizon }, 20000).then(
-    (r) => draw(r),
-    (err) => body.replaceChildren(h('p', { class: 'muted small' }, `Scorecard unavailable: ${(err as Error).message}`)),
-  );
+  let drawn = false;
+  let asked = 0;
+  function load() {
+    if (!scorecardReady()) return void body.replaceChildren(notReady());
+    const mine = ++asked;
+    engineRequest<ScorecardReply>('setups.scorecard', { horizon }, 20000).then(
+      (r) => mine === asked && draw(r),
+      (err) => {
+        if (mine === asked && !drawn) body.replaceChildren(h('p', { class: 'muted small' }, `Scorecard unavailable: ${(err as Error).message}`));
+      },
+    );
+  }
+  load();
   function draw(r: ScorecardReply) {
+    const wasOpen = body.querySelector<HTMLDetailsElement>('details.sc-details')?.open ?? false;
+    drawn = true;
     const s = r.summary;
     const tierRows = (['A', 'B', 'C'] as const).map((t) => {
       const x = s.tiers[t];
@@ -73,7 +84,7 @@ export function scorecardPanel(horizon: string): HTMLElement {
       h('p', { class: 'sc-sentence' }, scorecardSentence(s)),
       h(
         'details',
-        { class: 'sc-details' },
+        { class: 'sc-details', open: wasOpen },
         h('summary', {}, 'Details: by grade, by strategy, and every setup shown'),
         table,
         strategies,
@@ -82,7 +93,7 @@ export function scorecardPanel(horizon: string): HTMLElement {
       ),
     );
   }
-  return el;
+  return { el, refresh: load };
 }
 
 /** "Your account, simulated": pick a strategy side, your size and risk; see the result against holding QQQ. */

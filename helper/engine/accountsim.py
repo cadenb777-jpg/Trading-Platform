@@ -7,13 +7,18 @@ in date order through one account of your size:
   at `max_position` of the account in one stock and by the cash left (no margin);
 - at most `max_open` trades at once; a trade that doesn't fit is skipped and counted (never squeezed in);
 - the result of a trade is its backtest R (after costs) times the dollars risked;
-- the comparison is simply holding QQQ over the same dates (price only: dividends would add about 0.5-0.7% a year).
+- the comparison is simply holding QQQ over the same dates (price only: dividends would add about 0.5-0.7% a year);
+- open trades are valued at every bar's close (each trade's `marks`), so the largest fall counts losses on open trades
+  and gains given back before an exit, the same way QQQ's fall counts every daily close.
 
 Risk per share comes from the trade itself: ret / r = (entry - stop) / entry exactly (strategies.simulate), so no
 assumption is needed. The stress test reshuffles whole calendar months of trades (keeping the trades that happened
-together, together) 500 times with a fixed seed, so it repeats.
+together, together) 300 times with a fixed seed, so it repeats. Open trades are valued at every close in each
+reshuffle too, which is what makes it take a few seconds (it runs in its own worker process).
 """
+import heapq
 import random
+from operator import itemgetter
 
 DAY = 86400
 YEAR = 365.25 * DAY
@@ -29,34 +34,50 @@ def risk_fraction(trade):
 
 
 def simulate_account(trades, start=10000.0, risk_pct=0.005, max_open=5, max_position=0.25):
-    """trades = [{'fillTime', 'exitTime', 'r', 'ret', 'symbol'}]. Pure; tested."""
-    trades = sorted((t for t in trades if t.get('fillTime') is not None and t.get('exitTime') is not None), key=lambda t: (t['fillTime'], t['symbol']))
-    fallback = sorted(f for f in (risk_fraction(t) for t in trades) if f)
-    fallback = fallback[len(fallback) // 2] if fallback else 0.05
+    """trades = [{'fillTime', 'exitTime', 'r', 'ret', 'symbol', 'marks'}]; marks = [[time, open R at that close], ...]
+    before the exit (missing = valued only when it closes). Pure; tested."""
+    items = sorted(((t['fillTime'], t['exitTime'], t, 0) for t in trades if t.get('fillTime') is not None and t.get('exitTime') is not None),
+                   key=lambda x: (x[0], x[2]['symbol']))
+    return _simulate(items, start, risk_pct, max_open, max_position, _fractions([x[2] for x in items]))
+
+
+def _fractions(trades):
+    """Each trade's risk per share as a share of its price, by id; a trade without one gets the median of the others."""
+    got = {id(t): risk_fraction(t) for t in trades}
+    known = sorted(f for f in got.values() if f)
+    fallback = known[len(known) // 2] if known else 0.05
+    return {k: f or fallback for k, f in got.items()}
+
+
+def _simulate(items, start, risk_pct, max_open, max_position, fracs):
+    """items = [(fill time, exit time, trade, shift)] in fill order; `shift` moves the trade's marks with it (the stress
+    test); fracs = _fractions(trades)."""
     equity, cash_out = float(start), 0.0
     open_ = []  # (exitTime, risk dollars, r, notional, symbol)
-    curve = [(trades[0]['fillTime'], equity)] if trades else []
+    first = items[0][0] if items else None
+    curve = [(first, equity)] if items else []  # realized equity at each exit
+    held = []  # (risk dollars, item) of every trade taken, for the marked-to-market curve
     taken, skipped = 0, {'full': 0, 'cash': 0}
     results, invested_time = [], 0.0
 
     def close_until(t):
         nonlocal equity, cash_out
-        open_.sort()
         while open_ and open_[0][0] <= t:
-            ex, risk_d, r, notional, _ = open_.pop(0)
+            ex, risk_d, r, notional, _ = heapq.heappop(open_)
             equity += r * risk_d
             cash_out -= notional
             results.append(r)
             curve.append((ex, equity))
 
-    for t in trades:
-        close_until(t['fillTime'])
+    for item in items:
+        fill, exit_, t, _ = item
+        close_until(fill)
         if equity <= 0:
             break
         if len(open_) >= max_open:
             skipped['full'] += 1
             continue
-        f = risk_fraction(t) or fallback
+        f = fracs[id(t)]
         risk_d = equity * risk_pct
         notional = risk_d / f
         cap = max_position * equity
@@ -66,19 +87,51 @@ def simulate_account(trades, start=10000.0, risk_pct=0.005, max_open=5, max_posi
             skipped['cash'] += 1
             continue
         cash_out += notional
-        invested_time += notional / equity * (t['exitTime'] - t['fillTime'])
-        open_.append((t['exitTime'], risk_d, t['r'], notional, t['symbol']))
+        invested_time += notional / equity * (exit_ - fill)
+        heapq.heappush(open_, (exit_, risk_d, t['r'], notional, t['symbol']))
+        held.append((risk_d, item))
         taken += 1
     close_until(float('inf'))
     span = (curve[-1][0] - curve[0][0]) if len(curve) > 1 else 0
+    marked = marked_curve(start, first, held) if items else []
     return {
         'start': start, 'end': equity, 'total': equity / start - 1, 'yearly': yearly(equity / start - 1, span),
-        'maxDrawdown': drawdown([v for _, v in curve]), 'taken': taken, 'skipped': skipped,
+        'maxDrawdown': drawdown([v for _, v in marked]), 'taken': taken, 'skipped': skipped,
         'worstStreak': worst_streak(results), 'winRate': sum(1 for r in results if r > 0) / len(results) if results else None,
         'exposure': invested_time / span if span else None,
         'from': curve[0][0] if curve else None, 'to': curve[-1][0] if curve else None,
-        'curve': thin(curve, 400),
+        'curve': thin(marked, 400),
     }
+
+
+def marked_curve(start, first, held):
+    """The account valued at every close: money from finished trades plus each open trade's mark x its dollars at risk."""
+    events = []  # (time, trade number, dollars, finished?)
+    for n, (risk_d, (fill, exit_, t, shift)) in enumerate(held):
+        for when, r in t.get('marks') or ():
+            when += shift
+            if fill <= when < exit_:
+                events.append((when, n, r * risk_d, False))
+        events.append((exit_, n, t['r'] * risk_d, True))
+    events.sort(key=itemgetter(0))  # by time only: everything at one time is applied before the account is valued
+    realized, open_total, now = float(start), 0.0, {}
+    out = [(first, realized)]
+    prev = None
+    for when, n, dollars, finished in events:
+        if prev is not None and when != prev:
+            out.append((prev, realized + open_total))
+        prev = when
+        open_total -= now.pop(n, 0.0)
+        if finished:
+            realized += dollars
+        else:
+            now[n] = dollars
+            open_total += dollars
+        if not now:
+            open_total = 0.0  # no rounding drift between trades
+    if prev is not None:
+        out.append((prev, realized + open_total))
+    return out
 
 
 def yearly(total, seconds):
@@ -123,14 +176,13 @@ def hold(closes, t0, t1, start):
             'curve': thin([(t, v) for (t, _), v in zip(span, values)], 400)}
 
 
-def stress(trades, start, risk_pct, max_open, max_position=0.25, runs=500, seed=11):
+def stress(trades, start, risk_pct, max_open, max_position=0.25, runs=300, seed=11):
     """Reshuffled histories: whole calendar months drawn with replacement (same trades stay together)."""
     months = {}
-    for t in trades:
-        if t.get('fillTime') is None:
-            continue
+    for t in sorted((t for t in trades if t.get('fillTime') is not None and t.get('exitTime') is not None), key=lambda t: (t['fillTime'], t['symbol'])):
         months.setdefault(int(t['fillTime'] // (30 * DAY)), []).append(t)
     keys = sorted(months)
+    fracs = _fractions([t for ts in months.values() for t in ts])
     if len(keys) < 6:
         return None
     rng = random.Random(seed)
@@ -140,8 +192,8 @@ def stress(trades, start, risk_pct, max_open, max_position=0.25, runs=500, seed=
         for i in range(len(keys)):
             k = rng.choice(keys)
             shift = (i - (k - keys[0])) * 30 * DAY
-            path += [{**t, 'fillTime': t['fillTime'] + shift, 'exitTime': t['exitTime'] + shift} for t in months[k]]
-        r = simulate_account(path, start, risk_pct, max_open, max_position)
+            path += [(t['fillTime'] + shift, t['exitTime'] + shift, t, shift) for t in months[k]]  # slots in order: stays sorted
+        r = _simulate(path, start, risk_pct, max_open, max_position, fracs)
         finals.append(r['total'])
         falls.append(r['maxDrawdown'])
     finals.sort()
