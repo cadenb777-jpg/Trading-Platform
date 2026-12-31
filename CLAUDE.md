@@ -335,6 +335,16 @@ The owner is a beginner. Explain changes in plain language, keep steps small, an
   randomEntry incl. pAdjusted, robust, monteCarlo/monteCarloR; lab ones carry forward.since), setups, edge (COT
   study), lab, ruleTests, historyDays}; the top level keeps swing for older pages. Universe (Setups v30 stage 1, engine/universe.py): the 400 most traded Nasdaq common stocks (nasdaqlisted.txt, price >= $5, 10-day dollar volume >= $10M, refreshed weekly) plus the Nasdaq-100 always; outside the Nasdaq-100 5y daily / 8y weekly history (memory); hourly on the top 150, lab and rule tests on the top 250; falls back to the Nasdaq-100. Plan: docs/research/setups-v30-plan.md;
   `SECTORS` feeds the page's open-risk-per-sector line (display only).
+  Live scorecard + account simulation (helper 109, SCORECARD_HELPER_VERSION/scorecardReady; Setups page, under Today):
+  engine/scorecard.py records every graded, confirmed setup the first time it is shown (grade + the plan exactly as
+  simulate uses it: build_setup adds signalTime/signalClose/planRaw, popped before publishing) in ~/.trading-platform/
+  scorecard.json (atomic, newest 5,000; never re-graded); each new finished bar replays pending ones with
+  strategies.simulate in the scan worker (scorecard_work), split-restated from the signal bar's adjusted close; 'late'
+  (first seen in trade) listed, not counted; rows judged from 20 finished. setups.scorecard {horizon}. engine/accountsim.py
+  setups.account {horizon, strategy, side, account, riskPct, maxOpen}: compute() keeps every backtest trade with
+  fillTime/exitTime (simulate adds them) in summary['book'] (memory only, _books), replayed through one account
+  (risk % of equity, stop distance = ret/r, 25% per stock, no margin, max open), vs holding QQQ (price only), stress =
+  500 calendar-month reshuffles (seeded). UI src/setups/scorecard.ts (pure words, tested) + scorecardView.ts.
   Strategy lab (engine/lab.py): 11 triggers x up to 2 of 8 filters (trend, above200, adiv = A/D divergence, adx, volume,
   lowvol, tom = last trading day + first 3, market = QQQ vs 200-day; no tom on weekly) x side (814 combos), walk-forward
   3 windows with embargo, chosen in 2+, profitable on unseen (30+), Holm p <= 0.10, PBO <= 50%. Runs weekly; survivors

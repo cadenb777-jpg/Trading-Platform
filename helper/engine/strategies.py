@@ -676,7 +676,8 @@ def simulate(ind, i, plan, d, costs=COSTS, slip=0.0):
     if exit_i is None:
         exit_i, exit_price = last, bars[last]['close']
     ret = (exit_price / entry - 1) * d - costs
-    return {'signal': i, 'time': bars[i]['time'], 'fill': fill_i, 'exit': exit_i, 'entry': entry, 'exitPrice': exit_price, 'dir': d, 'ret': ret,
+    return {'signal': i, 'time': bars[i]['time'], 'fill': fill_i, 'exit': exit_i, 'fillTime': bars[fill_i]['time'], 'exitTime': bars[exit_i]['time'],
+            'entry': entry, 'exitPrice': exit_price, 'dir': d, 'ret': ret,
             'r': ((exit_price - entry) * d - costs * entry) / risk, 'reason': reason, 'bars': exit_i - fill_i + 1}
 
 
